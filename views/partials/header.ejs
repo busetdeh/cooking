@@ -17,9 +17,16 @@
       <nav class="site-nav" aria-label="Main navigation">
         <a href="/" class="<%= currentPath === '/' ? 'active' : '' %>">Home</a>
         <a href="/recipes" class="<%= currentPath === '/recipes' ? 'active' : '' %>">Recipes</a>
-        <a href="/recipes?fav=1" class="<%= currentPath === '/recipes' ? '' : '' %>">Favorites</a>
-        <a href="/admin" class="<%= currentPath.startsWith('/admin') && currentPath !== '/admin/new' ? 'active' : '' %>">Manage</a>
-        <a href="/admin/new" class="nav-add">+ Add Recipe</a>
+        <a href="/recipes?fav=1">Favorites</a>
+        <% if (isAdmin) { %>
+          <a href="/admin" class="<%= currentPath.startsWith('/admin') && currentPath !== '/admin/new' ? 'active' : '' %>">Manage</a>
+          <a href="/admin/new" class="nav-add">+ Add Recipe</a>
+          <% if (authConfigured) { %>
+            <a href="/logout">Logout</a>
+          <% } %>
+        <% } else { %>
+          <a href="/login" class="nav-add <%= currentPath === '/login' ? 'active' : '' %>">Login</a>
+        <% } %>
       </nav>
     </div>
   </header>

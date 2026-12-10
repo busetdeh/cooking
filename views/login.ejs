@@ -1,0 +1,49 @@
+<%- include('partials/header') %>
+
+<div class="form-card" style="max-width: 440px;">
+  <h1>Kitchen Login</h1>
+  <p class="hero-sub" style="text-align: left; margin-bottom: 16px;">
+    Sign in to add, edit, or manage recipes in your personal catalog.
+  </p>
+
+  <% if (error) { %>
+    <div class="alert-error"><%= error %></div>
+  <% } %>
+
+  <form action="/login" method="POST">
+    <input type="hidden" name="next" value="<%= nextUrl %>">
+
+    <div class="form-group">
+      <label for="username">Username</label>
+      <input
+        type="text"
+        id="username"
+        name="username"
+        class="form-control"
+        required
+        autocomplete="username"
+        autocapitalize="none"
+        autocorrect="off"
+        value="<%= username %>"
+        placeholder="Enter username"
+      >
+    </div>
+
+    <div class="form-group">
+      <label for="password">Password</label>
+      <input
+        type="password"
+        id="password"
+        name="password"
+        class="form-control"
+        required
+        autocomplete="current-password"
+        placeholder="Enter password"
+      >
+    </div>
+
+    <button type="submit" class="btn" style="width: 100%;">Sign In</button>
+  </form>
+</div>
+
+<%- include('partials/footer') %>

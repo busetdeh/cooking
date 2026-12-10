@@ -1,13 +1,17 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const http = require('node:http');
 
-process.env.DB_PATH = ':memory:';
+require('../src/env').loadLocalEnv();
 
 const { parseVideoUrl } = require('../src/videoParser');
 const { parseIngredientsText, groupIngredients } = require('../src/recipeHelpers');
+const { closePool } = require('../src/db');
 const repo = require('../src/recipeRepo');
 const app = require('../src/server');
+
+test.after(async () => {
+  await closePool();
+});
 
 test('parseVideoUrl handles YouTube Shorts and Facebook Reels safely', () => {
   const yt = parseVideoUrl('https://www.youtube.com/shorts/dQw4w9WgXcQ?feature=share');
@@ -40,58 +44,102 @@ test('parseIngredientsText and groupIngredients scale fractions cleanly', () => 
   assert.equal(groups[0].items[2].scaledQuantityText, '');
 });
 
-test('SQLite CRUD and FTS5 ingredient search work end-to-end', () => {
-  const created = repo.createRecipe({
-    title: 'Garlic Butter Tofu',
+test('Supabase Postgres CRUD and full-text ingredient search work end-to-end', async () => {
+  const uniqueToken = `tofutest${Date.now()}`;
+  const created = await repo.createRecipe({
+    title: `Garlic Butter ${uniqueToken}`,
     summary: 'Crispy tofu in garlic sauce',
     category: 'Dinner',
     source_url: 'https://www.youtube.com/shorts/abcdefghijk',
     prep_minutes: 5,
     cook_minutes: 12,
     servings: 2,
-    ingredients_text: '300 g firm tofu\n4 cloves garlic',
+    ingredients_text: `300 g firm ${uniqueToken}\n4 cloves garlic`,
     steps_text: 'Pan fry tofu\nAdd garlic sauce',
     is_favorite: '1',
   });
 
-  assert.equal(created.slug, 'garlic-butter-tofu');
-  assert.equal(created.ingredients.length, 2);
+  try {
+    assert.ok(created.id > 0);
+    assert.equal(created.ingredients.length, 2);
 
-  // Search by ingredient ("tofu")
-  const foundByIngredient = repo.listRecipes({ q: 'tofu' });
-  assert.equal(foundByIngredient.length, 1);
-  assert.equal(foundByIngredient[0].title, 'Garlic Butter Tofu');
+    const foundByIngredient = await repo.listRecipes({ q: uniqueToken });
+    assert.equal(foundByIngredient.length, 1);
+    assert.equal(foundByIngredient[0].id, created.id);
 
-  // Update
-  const updated = repo.updateRecipe(created.id, {
-    title: 'Spicy Garlic Tofu',
-    category: 'Dinner',
-    source_url: 'https://www.youtube.com/shorts/abcdefghijk',
-    ingredients_text: '300 g firm tofu\n1 tbsp chili crisp',
-    steps_text: 'Pan fry tofu\nToss with chili crisp',
-  });
-  assert.equal(updated.slug, 'spicy-garlic-tofu');
+    const updatedToken = `chilicrisp${Date.now()}`;
+    const updated = await repo.updateRecipe(created.id, {
+      title: `Spicy Garlic ${uniqueToken}`,
+      category: 'Dinner',
+      source_url: 'https://www.youtube.com/shorts/abcdefghijk',
+      ingredients_text: `300 g firm tofu\n1 tbsp ${updatedToken}`,
+      steps_text: 'Pan fry tofu\nToss with chili crisp',
+    });
+    assert.ok(updated.slug.startsWith('spicy-garlic-'));
 
-  const foundAfterUpdate = repo.listRecipes({ q: 'chili' });
-  assert.equal(foundAfterUpdate.length, 1);
+    const foundAfterUpdate = await repo.listRecipes({ q: updatedToken });
+    assert.equal(foundAfterUpdate.length, 1);
+    assert.equal(foundAfterUpdate[0].id, created.id);
+  } finally {
+    await repo.deleteRecipe(created.id);
+  }
 
-  repo.deleteRecipe(created.id);
-  const afterDelete = repo.listRecipes({ q: 'chili' });
+  const afterDelete = await repo.listRecipes({ q: uniqueToken });
   assert.equal(afterDelete.length, 0);
 });
 
-test('HTTP server renders SSR pages and handles form submission without client JS', async () => {
+test('HTTP server protects /admin with login and renders SSR pages without client JS', async () => {
   const server = await new Promise((resolve) => {
     const s = app.listen(0, () => resolve(s));
   });
 
+  let createdId = null;
   try {
     const port = server.address().port;
     const baseUrl = `http://127.0.0.1:${port}`;
 
-    // Create via POST /admin/new
+    // 1. Unauthenticated /admin redirects to /login
+    const unauthRes = await fetch(`${baseUrl}/admin`, { redirect: 'manual' });
+    assert.equal(unauthRes.status, 302);
+    assert.ok((unauthRes.headers.get('location') || '').startsWith('/login'));
+
+    // 2. GET /login renders login page
+    const loginPageRes = await fetch(`${baseUrl}/login`);
+    assert.equal(loginPageRes.status, 200);
+    assert.ok((await loginPageRes.text()).includes('Kitchen Login'));
+
+    // 3. Invalid password returns 401
+    const badLoginRes = await fetch(`${baseUrl}/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({
+        username: process.env.ADMIN_USERNAME || 'busetdeh',
+        password: 'wrong-password',
+      }).toString(),
+    });
+    assert.equal(badLoginRes.status, 401);
+
+    // 4. Valid login sets session cookie
+    const goodLoginRes = await fetch(`${baseUrl}/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({
+        username: process.env.ADMIN_USERNAME || 'busetdeh',
+        password: process.env.ADMIN_PASSWORD || '',
+        next: '/admin',
+      }).toString(),
+      redirect: 'manual',
+    });
+    assert.equal(goodLoginRes.status, 302);
+    assert.equal(goodLoginRes.headers.get('location'), '/admin');
+    const setCookie = goodLoginRes.headers.get('set-cookie') || '';
+    const sessionCookie = setCookie.split(';')[0];
+    assert.ok(sessionCookie.startsWith('recipes_session='));
+
+    // 5. Authenticated POST /admin/new creates recipe
+    const uniqueTitle = `Test Crispy Potatoes ${Date.now()}`;
     const body = new URLSearchParams({
-      title: 'Test Crispy Potatoes',
+      title: uniqueTitle,
       category: 'Sides',
       source_url: 'https://www.youtube.com/shorts/test123456',
       ingredients_text: '2 tbsp olive oil\n500 g baby potatoes',
@@ -100,29 +148,46 @@ test('HTTP server renders SSR pages and handles form submission without client J
 
     const postRes = await fetch(`${baseUrl}/admin/new`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      headers: {
+        'Content-Type': 'application/x-www-form-urlencoded',
+        Cookie: sessionCookie,
+      },
       body,
       redirect: 'manual',
     });
     assert.equal(postRes.status, 302);
     const location = postRes.headers.get('location');
-    assert.equal(location, '/recipes/test-crispy-potatoes');
+    assert.ok(location && location.startsWith('/recipes/test-crispy-potatoes-'));
 
-    // View recipe with ?scale=2&embed=1 (zero-JS mode)
+    const slug = location.replace('/recipes/', '');
+    const loaded = await repo.getRecipeBySlug(slug);
+    createdId = loaded.id;
+
+    // 6. Public SSR recipe page works without login and supports ?scale=2&embed=1
     const detailRes = await fetch(`${baseUrl}${location}?scale=2&embed=1`);
     assert.equal(detailRes.status, 200);
     const html = await detailRes.text();
-    assert.ok(html.includes('Test Crispy Potatoes'));
+    assert.ok(html.includes(uniqueTitle));
     assert.ok(html.includes('4 tbsp'));
     assert.ok(html.includes('1000 g'));
     assert.ok(html.includes('<iframe'));
 
-    // Search homepage & catalog
-    const catalogRes = await fetch(`${baseUrl}/recipes?q=olive`);
+    const catalogRes = await fetch(`${baseUrl}/recipes?q=${encodeURIComponent(uniqueTitle)}`);
     assert.equal(catalogRes.status, 200);
     const catalogHtml = await catalogRes.text();
-    assert.ok(catalogHtml.includes('Test Crispy Potatoes'));
+    assert.ok(catalogHtml.includes(uniqueTitle));
+
+    // 7. Logout clears cookie
+    const logoutRes = await fetch(`${baseUrl}/logout`, {
+      headers: { Cookie: sessionCookie },
+      redirect: 'manual',
+    });
+    assert.equal(logoutRes.status, 302);
+    assert.ok((logoutRes.headers.get('set-cookie') || '').includes('Max-Age=0'));
   } finally {
+    if (createdId) {
+      await repo.deleteRecipe(createdId);
+    }
     await new Promise((resolve) => server.close(resolve));
   }
 });

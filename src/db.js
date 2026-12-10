@@ -1,106 +1,97 @@
-const fs = require('node:fs');
-const path = require('node:path');
-const { DatabaseSync } = require('node:sqlite');
+const { Pool } = require('pg');
 
-const DATA_DIR = path.join(__dirname, '..', 'data');
-const DB_PATH = process.env.DB_PATH || path.join(DATA_DIR, 'recipes.db');
+let poolInstance = null;
+let schemaPromise = null;
 
-let dbInstance = null;
+function getPool() {
+  if (poolInstance) return poolInstance;
 
-function getDb() {
-  if (dbInstance) return dbInstance;
-
-  if (DB_PATH !== ':memory:') {
-    fs.mkdirSync(path.dirname(DB_PATH), { recursive: true });
+  const connectionString = process.env.DATABASE_URL;
+  if (!connectionString || connectionString.includes('YOUR_')) {
+    throw new Error('DATABASE_URL is not configured. Set it in .env.local or environment variables.');
   }
 
-  const db = new DatabaseSync(DB_PATH);
-  db.exec('PRAGMA journal_mode = WAL;');
-  db.exec('PRAGMA foreign_keys = ON;');
+  const useSsl = process.env.PGSSL !== 'disable';
 
-  initSchema(db);
-  dbInstance = db;
-  return db;
+  poolInstance = new Pool({
+    connectionString,
+    ssl: useSsl ? { rejectUnauthorized: false } : false,
+    max: 10,
+    idleTimeoutMillis: 30000,
+    connectionTimeoutMillis: 10000,
+  });
+
+  return poolInstance;
 }
 
-function initSchema(db) {
-  db.exec(`
-    CREATE TABLE IF NOT EXISTS recipes (
-      id INTEGER PRIMARY KEY AUTOINCREMENT,
-      slug TEXT UNIQUE NOT NULL,
-      title TEXT NOT NULL,
-      summary TEXT NOT NULL DEFAULT '',
-      category TEXT NOT NULL DEFAULT 'Main',
-      platform TEXT NOT NULL CHECK(platform IN ('youtube', 'facebook', 'other')),
-      source_url TEXT NOT NULL,
-      video_id TEXT NOT NULL DEFAULT '',
-      embed_url TEXT NOT NULL DEFAULT '',
-      thumbnail_url TEXT NOT NULL DEFAULT '',
-      prep_minutes INTEGER NOT NULL DEFAULT 10,
-      cook_minutes INTEGER NOT NULL DEFAULT 15,
-      servings INTEGER NOT NULL DEFAULT 2,
-      steps_text TEXT NOT NULL DEFAULT '',
-      notes TEXT NOT NULL DEFAULT '',
-      is_favorite INTEGER NOT NULL DEFAULT 0,
-      created_at TEXT NOT NULL DEFAULT (datetime('now')),
-      updated_at TEXT NOT NULL DEFAULT (datetime('now'))
-    );
+async function ensureSchema() {
+  if (schemaPromise) return schemaPromise;
 
-    CREATE INDEX IF NOT EXISTS idx_recipes_category ON recipes(category);
-    CREATE INDEX IF NOT EXISTS idx_recipes_favorite ON recipes(is_favorite);
-    CREATE INDEX IF NOT EXISTS idx_recipes_created_at ON recipes(created_at DESC);
+  const pool = getPool();
+  schemaPromise = (async () => {
+    await pool.query(`
+      CREATE TABLE IF NOT EXISTS recipes (
+        id SERIAL PRIMARY KEY,
+        slug TEXT UNIQUE NOT NULL,
+        title TEXT NOT NULL,
+        summary TEXT NOT NULL DEFAULT '',
+        category TEXT NOT NULL DEFAULT 'Main',
+        platform TEXT NOT NULL CHECK (platform IN ('youtube', 'facebook', 'other')),
+        source_url TEXT NOT NULL,
+        video_id TEXT NOT NULL DEFAULT '',
+        embed_url TEXT NOT NULL DEFAULT '',
+        thumbnail_url TEXT NOT NULL DEFAULT '',
+        prep_minutes INTEGER NOT NULL DEFAULT 10,
+        cook_minutes INTEGER NOT NULL DEFAULT 15,
+        servings INTEGER NOT NULL DEFAULT 2,
+        steps_text TEXT NOT NULL DEFAULT '',
+        notes TEXT NOT NULL DEFAULT '',
+        is_favorite BOOLEAN NOT NULL DEFAULT FALSE,
+        search_text TEXT NOT NULL DEFAULT '',
+        search_vector TSVECTOR GENERATED ALWAYS AS (to_tsvector('simple', coalesce(search_text, ''))) STORED,
+        created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+        updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+      );
 
-    CREATE TABLE IF NOT EXISTS ingredients (
-      id INTEGER PRIMARY KEY AUTOINCREMENT,
-      recipe_id INTEGER NOT NULL REFERENCES recipes(id) ON DELETE CASCADE,
-      group_name TEXT NOT NULL DEFAULT '',
-      quantity REAL,
-      unit TEXT NOT NULL DEFAULT '',
-      item TEXT NOT NULL,
-      raw_line TEXT NOT NULL,
-      sort_order INTEGER NOT NULL DEFAULT 0
-    );
+      CREATE INDEX IF NOT EXISTS idx_recipes_category ON recipes(category);
+      CREATE INDEX IF NOT EXISTS idx_recipes_favorite ON recipes(is_favorite);
+      CREATE INDEX IF NOT EXISTS idx_recipes_created_at ON recipes(created_at DESC);
+      CREATE INDEX IF NOT EXISTS idx_recipes_search_vector ON recipes USING GIN(search_vector);
 
-    CREATE INDEX IF NOT EXISTS idx_ingredients_recipe ON ingredients(recipe_id, sort_order);
+      CREATE TABLE IF NOT EXISTS ingredients (
+        id SERIAL PRIMARY KEY,
+        recipe_id INTEGER NOT NULL REFERENCES recipes(id) ON DELETE CASCADE,
+        group_name TEXT NOT NULL DEFAULT '',
+        quantity DOUBLE PRECISION,
+        unit TEXT NOT NULL DEFAULT '',
+        item TEXT NOT NULL,
+        raw_line TEXT NOT NULL,
+        sort_order INTEGER NOT NULL DEFAULT 0
+      );
 
-    CREATE VIRTUAL TABLE IF NOT EXISTS recipes_fts USING fts5(
-      recipe_id UNINDEXED,
-      title,
-      summary,
-      category,
-      ingredients_text,
-      notes
-    );
-  `);
+      CREATE INDEX IF NOT EXISTS idx_ingredients_recipe ON ingredients(recipe_id, sort_order);
+
+      ALTER TABLE recipes ENABLE ROW LEVEL SECURITY;
+      ALTER TABLE ingredients ENABLE ROW LEVEL SECURITY;
+    `);
+  })().catch((err) => {
+    schemaPromise = null;
+    throw err;
+  });
+
+  return schemaPromise;
 }
 
-function syncRecipeFts(db, recipeId) {
-  db.prepare('DELETE FROM recipes_fts WHERE recipe_id = ?').run(recipeId);
-
-  const recipe = db.prepare('SELECT * FROM recipes WHERE id = ?').get(recipeId);
-  if (!recipe) return;
-
-  const ingRows = db
-    .prepare('SELECT raw_line, item, group_name FROM ingredients WHERE recipe_id = ? ORDER BY sort_order ASC')
-    .all(recipeId);
-
-  const ingredientsText = ingRows
-    .map((r) => [r.group_name, r.raw_line, r.item].filter(Boolean).join(' '))
-    .join(' ');
-
-  db.prepare(
-    'INSERT INTO recipes_fts (recipe_id, title, summary, category, ingredients_text, notes) VALUES (?, ?, ?, ?, ?, ?)'
-  ).run(
-    recipe.id,
-    recipe.title,
-    recipe.summary,
-    recipe.category,
-    ingredientsText,
-    recipe.notes
-  );
+async function closePool() {
+  if (poolInstance) {
+    await poolInstance.end();
+    poolInstance = null;
+    schemaPromise = null;
+  }
 }
 
 module.exports = {
-  getDb,
-  syncRecipeFts,
+  getPool,
+  ensureSchema,
+  closePool,
 };

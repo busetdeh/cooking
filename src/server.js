@@ -1,8 +1,12 @@
-const crypto = require('node:crypto');
 const path = require('node:path');
 const express = require('express');
-const { getDb } = require('./db');
+const { loadLocalEnv } = require('./env');
+
+loadLocalEnv();
+
+const { getPool, ensureSchema } = require('./db');
 const repo = require('./recipeRepo');
+const auth = require('./auth');
 const {
   formatIngredientsForTextarea,
   groupIngredients,
@@ -11,7 +15,6 @@ const {
 
 const app = express();
 const PORT = Number(process.env.PORT) || 3000;
-const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || '';
 
 app.set('view engine', 'ejs');
 app.set('views', path.join(__dirname, '..', 'views'));
@@ -20,42 +23,84 @@ app.use(express.urlencoded({ extended: true }));
 app.use(express.static(path.join(__dirname, '..', 'public'), { maxAge: '1d' }));
 
 function requireAdminAuth(req, res, next) {
-  if (!ADMIN_PASSWORD) {
+  if (!auth.isAuthConfigured()) {
     return next();
   }
 
-  const header = req.headers.authorization || '';
-  if (header.startsWith('Basic ')) {
-    const decoded = Buffer.from(header.slice(6), 'base64').toString('utf8');
-    const colonIdx = decoded.indexOf(':');
-    const pass = colonIdx >= 0 ? decoded.slice(colonIdx + 1) : '';
-    const expected = Buffer.from(ADMIN_PASSWORD, 'utf8');
-    const provided = Buffer.from(pass, 'utf8');
-    if (expected.length === provided.length && crypto.timingSafeEqual(expected, provided)) {
-      return next();
-    }
+  const user = auth.getAuthenticatedUser(req);
+  if (user) {
+    return next();
   }
 
-  res.setHeader('WWW-Authenticate', 'Basic realm="Recipe Catalog Admin"');
-  return res.status(401).send('Authentication required.');
+  const nextUrl = encodeURIComponent(req.originalUrl || '/admin');
+  return res.redirect(`/login?next=${nextUrl}`);
 }
 
 app.use((req, res, next) => {
+  const user = auth.getAuthenticatedUser(req);
   res.locals.currentPath = req.path;
-  res.locals.adminProtected = Boolean(ADMIN_PASSWORD);
+  res.locals.authConfigured = auth.isAuthConfigured();
+  res.locals.isAdmin = Boolean(user);
+  res.locals.currentUser = user;
   next();
 });
 
-app.get('/health', (_req, res) => {
-  getDb();
-  res.json({ ok: true });
+app.get('/health', async (_req, res) => {
+  await ensureSchema();
+  await getPool().query('SELECT 1');
+  res.json({ ok: true, database: 'postgres' });
+});
+
+// Login & Logout routes (standard HTML form POST — works on all old mobile browsers)
+app.get('/login', (req, res) => {
+  const nextUrl = auth.getSafeNextUrl(req.query.next, '/admin');
+  if (res.locals.isAdmin && auth.isAuthConfigured()) {
+    return res.redirect(nextUrl);
+  }
+  return res.render('login', {
+    pageTitle: 'Login — My Shorts Kitchen',
+    error: '',
+    username: '',
+    nextUrl,
+  });
+});
+
+app.post('/login', (req, res) => {
+  const username = String(req.body.username || '').trim();
+  const password = String(req.body.password || '');
+  const nextUrl = auth.getSafeNextUrl(req.body.next, '/admin');
+
+  if (!auth.verifyCredentials(username, password)) {
+    return res.status(401).render('login', {
+      pageTitle: 'Login — My Shorts Kitchen',
+      error: 'Invalid username or password.',
+      username,
+      nextUrl,
+    });
+  }
+
+  const token = auth.createSessionToken(username);
+  auth.setSessionCookie(req, res, token);
+  return res.redirect(nextUrl);
+});
+
+app.post('/logout', (_req, res) => {
+  auth.clearSessionCookie(res);
+  return res.redirect('/');
+});
+
+app.get('/logout', (_req, res) => {
+  auth.clearSessionCookie(res);
+  return res.redirect('/');
 });
 
 // Homepage: Dr. Vegan-inspired editorial showcase
-app.get('/', (req, res) => {
-  const categories = repo.listCategories();
-  const latestRecipes = repo.listRecipes({ limit: 9 });
-  const favoriteRecipes = repo.listRecipes({ favoriteOnly: true, limit: 4 });
+app.get('/', async (_req, res) => {
+  const [categories, latestRecipes, favoriteRecipes] = await Promise.all([
+    repo.listCategories(),
+    repo.listRecipes({ limit: 9 }),
+    repo.listRecipes({ favoriteOnly: true, limit: 4 }),
+  ]);
 
   res.render('home', {
     pageTitle: 'My Shorts Kitchen — Personal Recipe Catalog',
@@ -66,14 +111,16 @@ app.get('/', (req, res) => {
 });
 
 // Search & filterable catalog
-app.get('/recipes', (req, res) => {
+app.get('/recipes', async (req, res) => {
   const q = String(req.query.q || '').trim();
   const category = String(req.query.category || '').trim();
   const platform = String(req.query.platform || '').trim();
   const favoriteOnly = req.query.fav === '1';
 
-  const recipes = repo.listRecipes({ q, category, platform, favoriteOnly, limit: 100 });
-  const categories = repo.listCategories();
+  const [recipes, categories] = await Promise.all([
+    repo.listRecipes({ q, category, platform, favoriteOnly, limit: 100 }),
+    repo.listCategories(),
+  ]);
 
   res.render('catalog', {
     pageTitle: q ? `Search: ${q} — My Shorts Kitchen` : 'All Recipes — My Shorts Kitchen',
@@ -84,8 +131,8 @@ app.get('/recipes', (req, res) => {
 });
 
 // Recipe detail page (supports server-side ?scale=1|2|3 and ?embed=1 for zero-JS browsers)
-app.get('/recipes/:slug', (req, res) => {
-  const recipe = repo.getRecipeBySlug(req.params.slug);
+app.get('/recipes/:slug', async (req, res) => {
+  const recipe = await repo.getRecipeBySlug(req.params.slug);
   if (!recipe) {
     return res.status(404).render('not-found', {
       pageTitle: 'Recipe Not Found — My Shorts Kitchen',
@@ -110,9 +157,9 @@ app.get('/recipes/:slug', (req, res) => {
 });
 
 // Personal Admin Dashboard
-app.get('/admin', requireAdminAuth, (req, res) => {
+app.get('/admin', requireAdminAuth, async (req, res) => {
   const q = String(req.query.q || '').trim();
-  const recipes = repo.listRecipes({ q, limit: 200 });
+  const recipes = await repo.listRecipes({ q, limit: 200 });
   res.render('admin-list', {
     pageTitle: 'Manage Recipes — My Shorts Kitchen',
     recipes,
@@ -142,9 +189,9 @@ app.get('/admin/new', requireAdminAuth, (_req, res) => {
   });
 });
 
-app.post('/admin/new', requireAdminAuth, (req, res) => {
+app.post('/admin/new', requireAdminAuth, async (req, res) => {
   try {
-    const created = repo.createRecipe(req.body);
+    const created = await repo.createRecipe(req.body);
     return res.redirect(`/recipes/${created.slug}`);
   } catch (err) {
     return res.status(400).render('admin-form', {
@@ -159,8 +206,8 @@ app.post('/admin/new', requireAdminAuth, (req, res) => {
   }
 });
 
-app.get('/admin/:id/edit', requireAdminAuth, (req, res) => {
-  const recipe = repo.getRecipeById(req.params.id);
+app.get('/admin/:id/edit', requireAdminAuth, async (req, res) => {
+  const recipe = await repo.getRecipeById(req.params.id);
   if (!recipe) {
     return res.status(404).render('not-found', {
       pageTitle: 'Recipe Not Found — My Shorts Kitchen',
@@ -180,9 +227,9 @@ app.get('/admin/:id/edit', requireAdminAuth, (req, res) => {
   });
 });
 
-app.post('/admin/:id/edit', requireAdminAuth, (req, res) => {
+app.post('/admin/:id/edit', requireAdminAuth, async (req, res) => {
   try {
-    const updated = repo.updateRecipe(req.params.id, req.body);
+    const updated = await repo.updateRecipe(req.params.id, req.body);
     return res.redirect(`/recipes/${updated.slug}`);
   } catch (err) {
     return res.status(400).render('admin-form', {
@@ -198,24 +245,33 @@ app.post('/admin/:id/edit', requireAdminAuth, (req, res) => {
   }
 });
 
-app.post('/admin/:id/favorite', requireAdminAuth, (req, res) => {
-  repo.toggleFavorite(req.params.id);
-  const nextPath = typeof req.body.redirect === 'string' && req.body.redirect.startsWith('/') && !req.body.redirect.startsWith('//')
-    ? req.body.redirect
-    : '/admin';
+app.post('/admin/:id/favorite', requireAdminAuth, async (req, res) => {
+  await repo.toggleFavorite(req.params.id);
+  const nextPath = auth.getSafeNextUrl(req.body.redirect, '/admin');
   return res.redirect(nextPath);
 });
 
-app.post('/admin/:id/delete', requireAdminAuth, (req, res) => {
-  repo.deleteRecipe(req.params.id);
+app.post('/admin/:id/delete', requireAdminAuth, async (req, res) => {
+  await repo.deleteRecipe(req.params.id);
   return res.redirect('/admin');
 });
 
+app.use((err, _req, res, _next) => {
+  console.error('Unhandled error:', err.message);
+  res.status(500).send('Something went wrong. Please check server logs.');
+});
+
 if (require.main === module) {
-  getDb();
-  app.listen(PORT, () => {
-    console.log(`Recipe catalog listening on http://localhost:${PORT}`);
-  });
+  ensureSchema()
+    .then(() => {
+      app.listen(PORT, () => {
+        console.log(`Recipe catalog listening on http://localhost:${PORT} (Supabase Postgres)`);
+      });
+    })
+    .catch((err) => {
+      console.error('Failed to initialize database schema:', err.message);
+      process.exit(1);
+    });
 }
 
 module.exports = app;

@@ -1,4 +1,8 @@
-const { getDb } = require('./db');
+const { loadLocalEnv } = require('./env');
+
+loadLocalEnv();
+
+const { getPool, ensureSchema, closePool } = require('./db');
 const repo = require('./recipeRepo');
 
 const SAMPLES = [
@@ -10,7 +14,7 @@ const SAMPLES = [
     prep_minutes: 10,
     cook_minutes: 30,
     servings: 4,
-    is_favorite: 1,
+    is_favorite: true,
     ingredients_text: [
       '## Potatoes',
       '700 g baby potatoes',
@@ -38,7 +42,7 @@ const SAMPLES = [
     prep_minutes: 5,
     cook_minutes: 8,
     servings: 2,
-    is_favorite: 1,
+    is_favorite: true,
     ingredients_text: [
       '200 g wheat noodles',
       '4 cloves garlic, finely chopped',
@@ -62,7 +66,7 @@ const SAMPLES = [
     prep_minutes: 10,
     cook_minutes: 20,
     servings: 3,
-    is_favorite: 0,
+    is_favorite: false,
     ingredients_text: [
       '## Pasta',
       '300 g rigatoni or penne',
@@ -83,22 +87,31 @@ const SAMPLES = [
   },
 ];
 
-function seedIfEmpty() {
-  const db = getDb();
-  const existing = db.prepare('SELECT COUNT(*) AS count FROM recipes').get();
-  if (existing.count > 0) {
-    console.log(`Database already has ${existing.count} recipe(s); skipping seed.`);
+async function seedIfEmpty() {
+  await ensureSchema();
+  const pool = getPool();
+  const existing = await pool.query('SELECT COUNT(*)::int AS count FROM recipes');
+  const count = existing.rows[0].count;
+
+  if (count > 0) {
+    console.log(`Supabase Postgres already has ${count} recipe(s); skipping seed.`);
     return;
   }
 
   for (const sample of SAMPLES) {
-    repo.createRecipe(sample);
+    await repo.createRecipe(sample);
   }
-  console.log(`Seeded ${SAMPLES.length} sample recipes.`);
+  console.log(`Seeded ${SAMPLES.length} sample recipes into Supabase Postgres.`);
 }
 
 if (require.main === module) {
-  seedIfEmpty();
+  seedIfEmpty()
+    .then(() => closePool())
+    .catch(async (err) => {
+      console.error('Seed failed:', err.message);
+      await closePool();
+      process.exit(1);
+    });
 }
 
 module.exports = { seedIfEmpty };

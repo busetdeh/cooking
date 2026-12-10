@@ -19,7 +19,9 @@
       <span class="meta-item"><strong>Cook:</strong> <%= recipe.cook_minutes %> min</span>
       <span class="meta-item"><strong>Total:</strong> <%= (recipe.prep_minutes || 0) + (recipe.cook_minutes || 0) %> min</span>
       <span class="meta-item"><strong>Servings:</strong> <%= recipe.servings * scale %></span>
-      <a href="/admin/<%= recipe.id %>/edit" class="btn btn-secondary btn-sm">Edit</a>
+      <% if (isAdmin) { %>
+        <a href="/admin/<%= recipe.id %>/edit" class="btn btn-secondary btn-sm">Edit</a>
+      <% } %>
     </div>
 
     <div class="quick-jump-bar">

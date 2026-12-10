@@ -1,124 +1,30 @@
-const { getDb, syncRecipeFts } = require('./db');
+const { getPool, ensureSchema } = require('./db');
 const { parseVideoUrl } = require('./videoParser');
 const { slugify, parseIngredientsText } = require('./recipeHelpers');
 
-function buildSafeFtsQuery(raw) {
-  const tokens = String(raw || '')
-    .trim()
-    .split(/\s+/)
-    .map((t) => t.replace(/["*^():]/g, '').trim())
-    .filter(Boolean);
-
-  if (tokens.length === 0) return '';
-  return tokens.map((t) => `"${t}"*`).join(' AND ');
-}
-
-function generateUniqueSlug(db, title, excludeId = null) {
+async function generateUniqueSlug(client, title, excludeId = null) {
   const base = slugify(title);
   let candidate = base;
   let counter = 2;
 
   while (true) {
-    const existing = excludeId
-      ? db.prepare('SELECT id FROM recipes WHERE slug = ? AND id != ?').get(candidate, excludeId)
-      : db.prepare('SELECT id FROM recipes WHERE slug = ?').get(candidate);
+    const res = excludeId
+      ? await client.query('SELECT id FROM recipes WHERE slug = $1 AND id <> $2', [candidate, excludeId])
+      : await client.query('SELECT id FROM recipes WHERE slug = $1', [candidate]);
 
-    if (!existing) return candidate;
+    if (res.rows.length === 0) return candidate;
     candidate = `${base}-${counter}`;
     counter += 1;
   }
 }
 
-function listRecipes({ q = '', category = '', platform = '', favoriteOnly = false, limit = 50, offset = 0 } = {}) {
-  const db = getDb();
-  const ftsQuery = buildSafeFtsQuery(q);
-
-  const where = [];
-  const params = [];
-
-  if (category) {
-    where.push('r.category = ?');
-    params.push(category);
-  }
-  if (platform) {
-    where.push('r.platform = ?');
-    params.push(platform);
-  }
-  if (favoriteOnly) {
-    where.push('r.is_favorite = 1');
-  }
-
-  let sql;
-  if (ftsQuery) {
-    where.push('recipes_fts MATCH ?');
-    params.push(ftsQuery);
-    sql = `
-      SELECT r.*,
-        (SELECT COUNT(*) FROM ingredients i WHERE i.recipe_id = r.id) AS ingredient_count
-      FROM recipes r
-      JOIN recipes_fts ON recipes_fts.recipe_id = r.id
-      ${where.length ? 'WHERE ' + where.join(' AND ') : ''}
-      ORDER BY rank, r.created_at DESC
-      LIMIT ? OFFSET ?
-    `;
-  } else {
-    sql = `
-      SELECT r.*,
-        (SELECT COUNT(*) FROM ingredients i WHERE i.recipe_id = r.id) AS ingredient_count
-      FROM recipes r
-      ${where.length ? 'WHERE ' + where.join(' AND ') : ''}
-      ORDER BY r.created_at DESC, r.id DESC
-      LIMIT ? OFFSET ?
-    `;
-  }
-
-  params.push(limit, offset);
-  return db.prepare(sql).all(...params);
-}
-
-function listCategories() {
-  const db = getDb();
-  return db
-    .prepare(
-      `SELECT category, COUNT(*) AS count
-       FROM recipes
-       GROUP BY category
-       ORDER BY count DESC, category ASC`
-    )
-    .all();
-}
-
-function getRecipeBySlug(slug) {
-  const db = getDb();
-  const recipe = db.prepare('SELECT * FROM recipes WHERE slug = ?').get(slug);
-  if (!recipe) return null;
-
-  const ingredients = db
-    .prepare('SELECT * FROM ingredients WHERE recipe_id = ? ORDER BY sort_order ASC, id ASC')
-    .all(recipe.id);
-
-  const related = db
-    .prepare(
-      `SELECT * FROM recipes
-       WHERE id != ? AND category = ?
-       ORDER BY is_favorite DESC, created_at DESC
-       LIMIT 3`
-    )
-    .all(recipe.id, recipe.category);
-
-  return { ...recipe, ingredients, related };
-}
-
-function getRecipeById(id) {
-  const db = getDb();
-  const recipe = db.prepare('SELECT * FROM recipes WHERE id = ?').get(Number(id));
-  if (!recipe) return null;
-
-  const ingredients = db
-    .prepare('SELECT * FROM ingredients WHERE recipe_id = ? ORDER BY sort_order ASC, id ASC')
-    .all(recipe.id);
-
-  return { ...recipe, ingredients };
+function buildSearchText(data) {
+  const ingPart = data.ingredients
+    .map((ing) => [ing.group_name, ing.raw_line, ing.item].filter(Boolean).join(' '))
+    .join(' ');
+  return [data.title, data.summary, data.category, ingPart, data.notes]
+    .filter(Boolean)
+    .join(' ');
 }
 
 function normalizeRecipeInput(input) {
@@ -132,8 +38,9 @@ function normalizeRecipeInput(input) {
   }
 
   const thumbnailUrl = String(input.thumbnail_url || '').trim() || parsedVideo.thumbnailUrl;
+  const ingredients = parseIngredientsText(input.ingredients_text || '');
 
-  return {
+  const normalized = {
     title,
     summary: String(input.summary || '').trim(),
     category: String(input.category || 'Main').trim() || 'Main',
@@ -147,45 +54,147 @@ function normalizeRecipeInput(input) {
     servings: Math.max(1, parseInt(input.servings, 10) || 2),
     steps_text: String(input.steps_text || '').trim(),
     notes: String(input.notes || '').trim(),
-    is_favorite: input.is_favorite ? 1 : 0,
-    ingredients: parseIngredientsText(input.ingredients_text || ''),
+    is_favorite: Boolean(input.is_favorite && input.is_favorite !== '0' && input.is_favorite !== 'false'),
+    ingredients,
+  };
+
+  normalized.search_text = buildSearchText(normalized);
+  return normalized;
+}
+
+async function insertIngredients(client, recipeId, ingredients) {
+  for (let idx = 0; idx < ingredients.length; idx += 1) {
+    const ing = ingredients[idx];
+    await client.query(
+      `INSERT INTO ingredients (recipe_id, group_name, quantity, unit, item, raw_line, sort_order)
+       VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+      [recipeId, ing.group_name, ing.quantity, ing.unit, ing.item, ing.raw_line, idx]
+    );
+  }
+}
+
+async function listRecipes({ q = '', category = '', platform = '', favoriteOnly = false, limit = 50, offset = 0 } = {}) {
+  await ensureSchema();
+  const pool = getPool();
+
+  const where = [];
+  const params = [];
+  let idx = 1;
+
+  if (category) {
+    where.push(`r.category = $${idx++}`);
+    params.push(category);
+  }
+  if (platform) {
+    where.push(`r.platform = $${idx++}`);
+    params.push(platform);
+  }
+  if (favoriteOnly) {
+    where.push('r.is_favorite = TRUE');
+  }
+
+  const trimmedQuery = String(q || '').trim();
+  let orderClause = 'ORDER BY r.created_at DESC, r.id DESC';
+  if (trimmedQuery) {
+    const qParam = idx++;
+    const likeParam = idx++;
+    params.push(trimmedQuery, `%${trimmedQuery}%`);
+    where.push(`(r.search_vector @@ websearch_to_tsquery('simple', $${qParam}) OR r.search_text ILIKE $${likeParam})`);
+    orderClause = `ORDER BY ts_rank(r.search_vector, websearch_to_tsquery('simple', $${qParam})) DESC, r.created_at DESC, r.id DESC`;
+  }
+
+  const limitParam = idx++;
+  const offsetParam = idx++;
+  params.push(limit, offset);
+
+  const sql = `
+    SELECT r.*,
+      (SELECT COUNT(*)::int FROM ingredients i WHERE i.recipe_id = r.id) AS ingredient_count
+    FROM recipes r
+    ${where.length ? 'WHERE ' + where.join(' AND ') : ''}
+    ${orderClause}
+    LIMIT $${limitParam} OFFSET $${offsetParam}
+  `;
+
+  const res = await pool.query(sql, params);
+  return res.rows;
+}
+
+async function listCategories() {
+  await ensureSchema();
+  const pool = getPool();
+  const res = await pool.query(`
+    SELECT category, COUNT(*)::int AS count
+    FROM recipes
+    GROUP BY category
+    ORDER BY count DESC, category ASC
+  `);
+  return res.rows;
+}
+
+async function getRecipeBySlug(slug) {
+  await ensureSchema();
+  const pool = getPool();
+  const recipeRes = await pool.query('SELECT * FROM recipes WHERE slug = $1', [slug]);
+  const recipe = recipeRes.rows[0];
+  if (!recipe) return null;
+
+  const [ingRes, relatedRes] = await Promise.all([
+    pool.query('SELECT * FROM ingredients WHERE recipe_id = $1 ORDER BY sort_order ASC, id ASC', [recipe.id]),
+    pool.query(
+      `SELECT r.*,
+         (SELECT COUNT(*)::int FROM ingredients i WHERE i.recipe_id = r.id) AS ingredient_count
+       FROM recipes r
+       WHERE r.id <> $1 AND r.category = $2
+       ORDER BY r.is_favorite DESC, r.created_at DESC
+       LIMIT 3`,
+      [recipe.id, recipe.category]
+    ),
+  ]);
+
+  return {
+    ...recipe,
+    ingredients: ingRes.rows,
+    related: relatedRes.rows,
   };
 }
 
-function insertIngredients(db, recipeId, ingredients) {
-  const stmt = db.prepare(
-    `INSERT INTO ingredients (recipe_id, group_name, quantity, unit, item, raw_line, sort_order)
-     VALUES (?, ?, ?, ?, ?, ?, ?)`
+async function getRecipeById(id) {
+  await ensureSchema();
+  const pool = getPool();
+  const recipeId = Number(id);
+  if (!Number.isInteger(recipeId) || recipeId <= 0) return null;
+
+  const recipeRes = await pool.query('SELECT * FROM recipes WHERE id = $1', [recipeId]);
+  const recipe = recipeRes.rows[0];
+  if (!recipe) return null;
+
+  const ingRes = await pool.query(
+    'SELECT * FROM ingredients WHERE recipe_id = $1 ORDER BY sort_order ASC, id ASC',
+    [recipe.id]
   );
-  ingredients.forEach((ing, idx) => {
-    stmt.run(
-      recipeId,
-      ing.group_name,
-      ing.quantity,
-      ing.unit,
-      ing.item,
-      ing.raw_line,
-      idx
-    );
-  });
+
+  return { ...recipe, ingredients: ingRes.rows };
 }
 
-function createRecipe(input) {
-  const db = getDb();
+async function createRecipe(input) {
+  await ensureSchema();
+  const pool = getPool();
   const data = normalizeRecipeInput(input);
-  const slug = generateUniqueSlug(db, data.title);
+  const client = await pool.connect();
 
-  db.exec('BEGIN');
   try {
-    const info = db
-      .prepare(
-        `INSERT INTO recipes (
-          slug, title, summary, category, platform, source_url,
-          video_id, embed_url, thumbnail_url, prep_minutes, cook_minutes,
-          servings, steps_text, notes, is_favorite
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
-      )
-      .run(
+    await client.query('BEGIN');
+    const slug = await generateUniqueSlug(client, data.title);
+
+    const insertRes = await client.query(
+      `INSERT INTO recipes (
+        slug, title, summary, category, platform, source_url,
+        video_id, embed_url, thumbnail_url, prep_minutes, cook_minutes,
+        servings, steps_text, notes, is_favorite, search_text
+      ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)
+      RETURNING id`,
+      [
         slug,
         data.title,
         data.summary,
@@ -200,97 +209,103 @@ function createRecipe(input) {
         data.servings,
         data.steps_text,
         data.notes,
-        data.is_favorite
-      );
+        data.is_favorite,
+        data.search_text,
+      ]
+    );
 
-    const recipeId = Number(info.lastInsertRowid);
-    insertIngredients(db, recipeId, data.ingredients);
-    syncRecipeFts(db, recipeId);
-    db.exec('COMMIT');
+    const recipeId = insertRes.rows[0].id;
+    await insertIngredients(client, recipeId, data.ingredients);
+    await client.query('COMMIT');
 
-    return getRecipeById(recipeId);
+    return await getRecipeById(recipeId);
   } catch (err) {
-    db.exec('ROLLBACK');
+    await client.query('ROLLBACK');
     throw err;
+  } finally {
+    client.release();
   }
 }
 
-function updateRecipe(id, input) {
-  const db = getDb();
+async function updateRecipe(id, input) {
+  await ensureSchema();
+  const pool = getPool();
   const recipeId = Number(id);
-  const existing = db.prepare('SELECT * FROM recipes WHERE id = ?').get(recipeId);
+  const existingRes = await pool.query('SELECT * FROM recipes WHERE id = $1', [recipeId]);
+  const existing = existingRes.rows[0];
   if (!existing) {
     throw new Error('Recipe not found.');
   }
 
   const data = normalizeRecipeInput(input);
-  const slug =
-    existing.title === data.title
-      ? existing.slug
-      : generateUniqueSlug(db, data.title, recipeId);
+  const client = await pool.connect();
 
-  db.exec('BEGIN');
   try {
-    db.prepare(
+    await client.query('BEGIN');
+    const slug =
+      existing.title === data.title
+        ? existing.slug
+        : await generateUniqueSlug(client, data.title, recipeId);
+
+    await client.query(
       `UPDATE recipes SET
-        slug = ?, title = ?, summary = ?, category = ?, platform = ?, source_url = ?,
-        video_id = ?, embed_url = ?, thumbnail_url = ?, prep_minutes = ?, cook_minutes = ?,
-        servings = ?, steps_text = ?, notes = ?, is_favorite = ?, updated_at = datetime('now')
-       WHERE id = ?`
-    ).run(
-      slug,
-      data.title,
-      data.summary,
-      data.category,
-      data.platform,
-      data.source_url,
-      data.video_id,
-      data.embed_url,
-      data.thumbnail_url,
-      data.prep_minutes,
-      data.cook_minutes,
-      data.servings,
-      data.steps_text,
-      data.notes,
-      data.is_favorite,
-      recipeId
+        slug = $1, title = $2, summary = $3, category = $4, platform = $5, source_url = $6,
+        video_id = $7, embed_url = $8, thumbnail_url = $9, prep_minutes = $10, cook_minutes = $11,
+        servings = $12, steps_text = $13, notes = $14, is_favorite = $15, search_text = $16,
+        updated_at = NOW()
+       WHERE id = $17`,
+      [
+        slug,
+        data.title,
+        data.summary,
+        data.category,
+        data.platform,
+        data.source_url,
+        data.video_id,
+        data.embed_url,
+        data.thumbnail_url,
+        data.prep_minutes,
+        data.cook_minutes,
+        data.servings,
+        data.steps_text,
+        data.notes,
+        data.is_favorite,
+        data.search_text,
+        recipeId,
+      ]
     );
 
-    db.prepare('DELETE FROM ingredients WHERE recipe_id = ?').run(recipeId);
-    insertIngredients(db, recipeId, data.ingredients);
-    syncRecipeFts(db, recipeId);
-    db.exec('COMMIT');
+    await client.query('DELETE FROM ingredients WHERE recipe_id = $1', [recipeId]);
+    await insertIngredients(client, recipeId, data.ingredients);
+    await client.query('COMMIT');
 
-    return getRecipeById(recipeId);
+    return await getRecipeById(recipeId);
   } catch (err) {
-    db.exec('ROLLBACK');
+    await client.query('ROLLBACK');
     throw err;
+  } finally {
+    client.release();
   }
 }
 
-function toggleFavorite(id) {
-  const db = getDb();
+async function toggleFavorite(id) {
+  await ensureSchema();
+  const pool = getPool();
   const recipeId = Number(id);
-  db.prepare(
+  await pool.query(
     `UPDATE recipes
-     SET is_favorite = CASE WHEN is_favorite = 1 THEN 0 ELSE 1 END,
-         updated_at = datetime('now')
-     WHERE id = ?`
-  ).run(recipeId);
+     SET is_favorite = NOT is_favorite,
+         updated_at = NOW()
+     WHERE id = $1`,
+    [recipeId]
+  );
 }
 
-function deleteRecipe(id) {
-  const db = getDb();
+async function deleteRecipe(id) {
+  await ensureSchema();
+  const pool = getPool();
   const recipeId = Number(id);
-  db.exec('BEGIN');
-  try {
-    db.prepare('DELETE FROM recipes_fts WHERE recipe_id = ?').run(recipeId);
-    db.prepare('DELETE FROM recipes WHERE id = ?').run(recipeId);
-    db.exec('COMMIT');
-  } catch (err) {
-    db.exec('ROLLBACK');
-    throw err;
-  }
+  await pool.query('DELETE FROM recipes WHERE id = $1', [recipeId]);
 }
 
 module.exports = {
