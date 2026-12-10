@@ -122,26 +122,18 @@
           <% }); %>
         <% } %>
 
-        <% if (stepsView.isHtml && stepsView.html) { %>
-          <h3 class="ing-group-title" id="steps">Instructions</h3>
-          <div class="wysiwyg-content"><%- stepsView.html %></div>
-        <% } else if (stepsView.steps.length > 0) { %>
+        <% if (steps.length > 0) { %>
           <h3 class="ing-group-title" id="steps">Instructions</h3>
           <ol class="steps-list">
-            <% stepsView.steps.forEach(function(step) { %>
+            <% steps.forEach(function(step) { %>
               <li><%= step %></li>
             <% }); %>
           </ol>
         <% } %>
 
-        <% if (notesView.hasNotes) { %>
+        <% if (recipe.notes) { %>
           <div class="notes-box">
-            <strong>Notes &amp; Swaps:</strong>
-            <% if (notesView.isHtml) { %>
-              <div class="wysiwyg-content"><%- notesView.html %></div>
-            <% } else { %>
-              <%= notesView.text %>
-            <% } %>
+            <strong>Notes &amp; Swaps:</strong> <%= recipe.notes %>
           </div>
         <% } %>
       </section>

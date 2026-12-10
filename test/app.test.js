@@ -5,7 +5,6 @@ require('../src/env').loadLocalEnv();
 
 const { parseVideoUrl } = require('../src/videoParser');
 const { parseIngredientsText, groupIngredients } = require('../src/recipeHelpers');
-const { sanitizeWysiwygHtml } = require('../src/htmlSanitizer');
 const { closePool } = require('../src/db');
 const repo = require('../src/recipeRepo');
 const app = require('../src/server');
@@ -43,22 +42,6 @@ test('parseIngredientsText and groupIngredients scale fractions cleanly', () => 
   assert.equal(groups[0].items[0].scaledQuantityText, '1 1/2');
   assert.equal(groups[0].items[1].scaledQuantityText, '6');
   assert.equal(groups[0].items[2].scaledQuantityText, '');
-});
-
-test('WYSIWYG HTML sanitizer strips dangerous tags and extracts grouped ingredients', () => {
-  const dirty = '<h3>For the Sauce</h3><ul><li><strong>2 tbsp</strong> soy sauce</li></ul><script>alert(1)</script><p onclick="bad()">Tip</p>';
-  const clean = sanitizeWysiwygHtml(dirty);
-  assert.ok(!clean.includes('<script'));
-  assert.ok(!clean.includes('onclick'));
-  assert.ok(clean.includes('<h3>For the Sauce</h3>'));
-  assert.ok(clean.includes('<strong>2 tbsp</strong>'));
-
-  const parsed = parseIngredientsText(dirty);
-  assert.equal(parsed.length, 2);
-  assert.equal(parsed[0].group_name, 'For the Sauce');
-  assert.equal(parsed[0].quantity, 2);
-  assert.equal(parsed[0].unit, 'tbsp');
-  assert.equal(parsed[0].item, 'soy sauce');
 });
 
 test('Supabase Postgres CRUD and full-text ingredient search work end-to-end', async () => {
