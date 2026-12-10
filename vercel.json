@@ -1,10 +1,7 @@
 {
   "functions": {
     "src/server.js": {
-      "includeFiles": [
-        "views/**/*",
-        "public/**/*"
-      ]
+      "includeFiles": "views/**/*"
     }
   }
 }
