@@ -1,3 +1,12 @@
+const {
+  escapeHtml,
+  containsHtmlTags,
+  sanitizeWysiwygHtml,
+  htmlToIngredientLines,
+  plainTextToListHtml,
+  plainTextToParagraphHtml,
+} = require('./htmlSanitizer');
+
 const FRACTION_MAP = {
   '½': 0.5,
   '⅓': 1 / 3,
@@ -18,7 +27,7 @@ function slugify(text) {
 
 function parseNumericToken(token) {
   if (!token) return null;
-  let normalized = token.trim();
+  const normalized = token.trim();
   for (const [char, val] of Object.entries(FRACTION_MAP)) {
     if (normalized === char) return val;
     if (normalized.endsWith(char)) {
@@ -27,14 +36,12 @@ function parseNumericToken(token) {
     }
   }
 
-  // Mixed number like "1 1/2"
   const mixedMatch = normalized.match(/^(\d+)\s+(\d+)\/(\d+)$/);
   if (mixedMatch) {
     const den = Number(mixedMatch[3]);
     if (den !== 0) return Number(mixedMatch[1]) + Number(mixedMatch[2]) / den;
   }
 
-  // Fraction like "1/2"
   const fracMatch = normalized.match(/^(\d+)\/(\d+)$/);
   if (fracMatch) {
     const den = Number(fracMatch[2]);
@@ -55,15 +62,10 @@ const KNOWN_UNITS = new Set([
 ]);
 
 /**
- * Parses textarea lines into structured ingredient objects.
- * Supports:
- *   ## For the Sauce
- *   2 | tbsp | soy sauce
- *   2 tbsp soy sauce
- *   1/2 cup water
- *   Salt to taste
+ * Parses either plain text or WYSIWYG HTML into structured ingredient rows.
  */
-function parseIngredientsText(text) {
+function parseIngredientsText(input) {
+  const text = htmlToIngredientLines(input);
   const lines = String(text || '').split(/\r?\n/);
   const result = [];
   let currentGroup = '';
@@ -82,7 +84,6 @@ function parseIngredientsText(text) {
       continue;
     }
 
-    // Pipe format: quantity | unit | item
     if (trimmed.includes('|')) {
       const parts = trimmed.split('|').map((p) => p.trim());
       const qty = parseNumericToken(parts[0]);
@@ -98,7 +99,6 @@ function parseIngredientsText(text) {
       continue;
     }
 
-    // Natural line format: "1 1/2 cups flour" or "2 tbsp olive oil" or "3 garlic cloves"
     const match = trimmed.match(/^((?:\d+\s+)?\d+\/\d+|\d+(?:\.\d+)?|[½⅓⅔¼¾⅛]|\d+[½⅓⅔¼¾⅛])\s+(.+)$/);
     if (match) {
       const qty = parseNumericToken(match[1]);
@@ -156,6 +156,22 @@ function formatIngredientsForTextarea(rows) {
   return out.join('\n');
 }
 
+function formatIngredientsForEditor(rows, existingHtml = '') {
+  if (existingHtml && containsHtmlTags(existingHtml)) {
+    return sanitizeWysiwygHtml(existingHtml);
+  }
+  if (!rows || rows.length === 0) return '';
+
+  const groups = groupIngredients(rows, 1);
+  return groups
+    .map((g) => {
+      const heading = g.name ? `<h3>${escapeHtml(g.name)}</h3>` : '';
+      const items = g.items.map((item) => `<li>${escapeHtml(item.raw_line)}</li>`).join('');
+      return `${heading}<ul>${items}</ul>`;
+    })
+    .join('');
+}
+
 function formatQuantity(num) {
   if (num === null || num === undefined || Number.isNaN(num)) return '';
   const rounded = Math.round(num * 100) / 100;
@@ -201,16 +217,66 @@ function groupIngredients(rows, scale = 1) {
 }
 
 function parseSteps(stepsText) {
+  if (containsHtmlTags(stepsText)) {
+    return [];
+  }
   return String(stepsText || '')
     .split(/\r?\n/)
     .map((line) => line.replace(/^\d+[\).\s-]+/, '').trim())
     .filter(Boolean);
 }
 
+function formatStepsForDisplay(stepsText) {
+  if (containsHtmlTags(stepsText)) {
+    return {
+      isHtml: true,
+      html: sanitizeWysiwygHtml(stepsText),
+      steps: [],
+    };
+  }
+  return {
+    isHtml: false,
+    html: '',
+    steps: parseSteps(stepsText),
+  };
+}
+
+function formatStepsForEditor(stepsText) {
+  if (!stepsText) return '';
+  if (containsHtmlTags(stepsText)) {
+    return sanitizeWysiwygHtml(stepsText);
+  }
+  return plainTextToListHtml(stepsText, 'ol');
+}
+
+function formatNotesForDisplay(notes) {
+  const raw = String(notes || '').trim();
+  if (!raw) return { hasNotes: false, isHtml: false, html: '', text: '' };
+  if (containsHtmlTags(raw)) {
+    const clean = sanitizeWysiwygHtml(raw);
+    return { hasNotes: Boolean(clean), isHtml: true, html: clean, text: '' };
+  }
+  return { hasNotes: true, isHtml: false, html: '', text: raw };
+}
+
+function formatNotesForEditor(notes) {
+  const raw = String(notes || '').trim();
+  if (!raw) return '';
+  if (containsHtmlTags(raw)) {
+    return sanitizeWysiwygHtml(raw);
+  }
+  return plainTextToParagraphHtml(raw);
+}
+
 module.exports = {
   slugify,
   parseIngredientsText,
   formatIngredientsForTextarea,
+  formatIngredientsForEditor,
   groupIngredients,
   parseSteps,
+  formatStepsForDisplay,
+  formatStepsForEditor,
+  formatNotesForDisplay,
+  formatNotesForEditor,
 };

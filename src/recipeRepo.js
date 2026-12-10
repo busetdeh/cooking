@@ -1,6 +1,7 @@
 const { getPool, ensureSchema } = require('./db');
 const { parseVideoUrl } = require('./videoParser');
 const { slugify, parseIngredientsText } = require('./recipeHelpers');
+const { containsHtmlTags, sanitizeWysiwygHtml, stripTagsToPlainText } = require('./htmlSanitizer');
 
 async function generateUniqueSlug(client, title, excludeId = null) {
   const base = slugify(title);
@@ -22,9 +23,20 @@ function buildSearchText(data) {
   const ingPart = data.ingredients
     .map((ing) => [ing.group_name, ing.raw_line, ing.item].filter(Boolean).join(' '))
     .join(' ');
-  return [data.title, data.summary, data.category, ingPart, data.notes]
+  const plainNotes = stripTagsToPlainText(data.notes);
+  return [data.title, data.summary, data.category, ingPart, plainNotes]
     .filter(Boolean)
     .join(' ');
+}
+
+function sanitizeRichField(raw) {
+  const value = String(raw || '').trim();
+  if (!value) return '';
+  if (containsHtmlTags(value)) {
+    const clean = sanitizeWysiwygHtml(value);
+    return stripTagsToPlainText(clean) ? clean : '';
+  }
+  return value;
 }
 
 function normalizeRecipeInput(input) {
@@ -38,7 +50,11 @@ function normalizeRecipeInput(input) {
   }
 
   const thumbnailUrl = String(input.thumbnail_url || '').trim() || parsedVideo.thumbnailUrl;
-  const ingredients = parseIngredientsText(input.ingredients_text || '');
+  const rawIngredientsInput = String(input.ingredients_text || '').trim();
+  const ingredients = parseIngredientsText(rawIngredientsInput);
+  const ingredientsHtml = containsHtmlTags(rawIngredientsInput)
+    ? sanitizeWysiwygHtml(rawIngredientsInput)
+    : '';
 
   const normalized = {
     title,
@@ -52,8 +68,9 @@ function normalizeRecipeInput(input) {
     prep_minutes: Math.max(0, parseInt(input.prep_minutes, 10) || 0),
     cook_minutes: Math.max(0, parseInt(input.cook_minutes, 10) || 0),
     servings: Math.max(1, parseInt(input.servings, 10) || 2),
-    steps_text: String(input.steps_text || '').trim(),
-    notes: String(input.notes || '').trim(),
+    ingredients_html: ingredientsHtml,
+    steps_text: sanitizeRichField(input.steps_text),
+    notes: sanitizeRichField(input.notes),
     is_favorite: Boolean(input.is_favorite && input.is_favorite !== '0' && input.is_favorite !== 'false'),
     ingredients,
   };
@@ -191,8 +208,8 @@ async function createRecipe(input) {
       `INSERT INTO recipes (
         slug, title, summary, category, platform, source_url,
         video_id, embed_url, thumbnail_url, prep_minutes, cook_minutes,
-        servings, steps_text, notes, is_favorite, search_text
-      ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)
+        servings, ingredients_html, steps_text, notes, is_favorite, search_text
+      ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17)
       RETURNING id`,
       [
         slug,
@@ -207,6 +224,7 @@ async function createRecipe(input) {
         data.prep_minutes,
         data.cook_minutes,
         data.servings,
+        data.ingredients_html,
         data.steps_text,
         data.notes,
         data.is_favorite,
@@ -251,9 +269,9 @@ async function updateRecipe(id, input) {
       `UPDATE recipes SET
         slug = $1, title = $2, summary = $3, category = $4, platform = $5, source_url = $6,
         video_id = $7, embed_url = $8, thumbnail_url = $9, prep_minutes = $10, cook_minutes = $11,
-        servings = $12, steps_text = $13, notes = $14, is_favorite = $15, search_text = $16,
+        servings = $12, ingredients_html = $13, steps_text = $14, notes = $15, is_favorite = $16, search_text = $17,
         updated_at = NOW()
-       WHERE id = $17`,
+       WHERE id = $18`,
       [
         slug,
         data.title,
@@ -267,6 +285,7 @@ async function updateRecipe(id, input) {
         data.prep_minutes,
         data.cook_minutes,
         data.servings,
+        data.ingredients_html,
         data.steps_text,
         data.notes,
         data.is_favorite,

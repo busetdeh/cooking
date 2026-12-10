@@ -8,9 +8,12 @@ const { getPool, ensureSchema } = require('./db');
 const repo = require('./recipeRepo');
 const auth = require('./auth');
 const {
-  formatIngredientsForTextarea,
+  formatIngredientsForEditor,
+  formatStepsForDisplay,
+  formatStepsForEditor,
+  formatNotesForDisplay,
+  formatNotesForEditor,
   groupIngredients,
-  parseSteps,
 } = require('./recipeHelpers');
 
 const app = express();
@@ -144,7 +147,8 @@ app.get('/recipes/:slug', async (req, res) => {
   const showEmbed = req.query.embed === '1';
 
   const ingredientGroups = groupIngredients(recipe.ingredients, scale);
-  const steps = parseSteps(recipe.steps_text);
+  const stepsView = formatStepsForDisplay(recipe.steps_text);
+  const notesView = formatNotesForDisplay(recipe.notes);
 
   res.render('recipe', {
     pageTitle: `${recipe.title} — My Shorts Kitchen`,
@@ -152,7 +156,8 @@ app.get('/recipes/:slug', async (req, res) => {
     scale,
     showEmbed,
     ingredientGroups,
-    steps,
+    stepsView,
+    notesView,
   });
 });
 
@@ -221,7 +226,9 @@ app.get('/admin/:id/edit', requireAdminAuth, async (req, res) => {
     error: '',
     form: {
       ...recipe,
-      ingredients_text: formatIngredientsForTextarea(recipe.ingredients),
+      ingredients_text: formatIngredientsForEditor(recipe.ingredients, recipe.ingredients_html),
+      steps_text: formatStepsForEditor(recipe.steps_text),
+      notes: formatNotesForEditor(recipe.notes),
       is_favorite: Boolean(recipe.is_favorite),
     },
   });

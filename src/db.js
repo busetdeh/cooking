@@ -44,6 +44,7 @@ async function ensureSchema() {
         prep_minutes INTEGER NOT NULL DEFAULT 10,
         cook_minutes INTEGER NOT NULL DEFAULT 15,
         servings INTEGER NOT NULL DEFAULT 2,
+        ingredients_html TEXT NOT NULL DEFAULT '',
         steps_text TEXT NOT NULL DEFAULT '',
         notes TEXT NOT NULL DEFAULT '',
         is_favorite BOOLEAN NOT NULL DEFAULT FALSE,
@@ -52,6 +53,8 @@ async function ensureSchema() {
         created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
         updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
       );
+
+      ALTER TABLE recipes ADD COLUMN IF NOT EXISTS ingredients_html TEXT NOT NULL DEFAULT '';
 
       CREATE INDEX IF NOT EXISTS idx_recipes_category ON recipes(category);
       CREATE INDEX IF NOT EXISTS idx_recipes_favorite ON recipes(is_favorite);

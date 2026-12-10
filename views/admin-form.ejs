@@ -87,24 +87,30 @@
     </div>
 
     <div class="form-group">
-      <label for="ingredients_text">Ingredients (one per line)</label>
+      <label for="ingredients_text">Ingredients</label>
       <textarea
         id="ingredients_text"
         name="ingredients_text"
         rows="8"
         class="form-control"
+        data-wysiwyg="true"
+        data-wysiwyg-default="ul"
+        data-wysiwyg-placeholder="Add ingredients (use H for sections like For the Sauce, or Bullet List)..."
         placeholder="## Main&#10;500 g baby potatoes&#10;2 tbsp olive oil&#10;&#10;## For the Sauce&#10;3 cloves garlic, minced&#10;1 tbsp soy sauce&#10;Salt to taste"
       ><%= form.ingredients_text || '' %></textarea>
-      <div class="form-help">Use <code>## Section Name</code> to group ingredients. Quantities like <code>2 tbsp</code> or <code>1/2 cup</code> auto-scale with 1x/2x/3x.</div>
+      <div class="form-help">Use <strong>H</strong> for sections (e.g. <em>For the Sauce</em>) and <strong>• List</strong> for items. Quantities like <code>2 tbsp</code> or <code>1/2 cup</code> auto-scale with 1x/2x/3x.</div>
     </div>
 
     <div class="form-group">
-      <label for="steps_text">Cooking Steps (one step per line)</label>
+      <label for="steps_text">Cooking Steps</label>
       <textarea
         id="steps_text"
         name="steps_text"
         rows="6"
         class="form-control"
+        data-wysiwyg="true"
+        data-wysiwyg-default="ol"
+        data-wysiwyg-placeholder="Write step-by-step cooking instructions..."
         placeholder="Boil potatoes until fork-tender, then drain.&#10;Smash flat and roast at 220C until crispy.&#10;Toss with garlic chili sauce and serve."
       ><%= form.steps_text || '' %></textarea>
     </div>
@@ -116,6 +122,9 @@
         name="notes"
         rows="3"
         class="form-control"
+        data-wysiwyg="true"
+        data-wysiwyg-default="p"
+        data-wysiwyg-placeholder="Add substitutions, air-fryer tips, or storage notes..."
         placeholder="Swap maple syrup for honey, or air-fry at 200C for 15 minutes."
       ><%= form.notes || '' %></textarea>
     </div>
