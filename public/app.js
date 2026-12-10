@@ -1,6 +1,17 @@
 /* Optional ES5 progressive enhancement — site works 100% if JS is disabled or unsupported */
 (function () {
   try {
+    // Toggle the compact mobile navigation drawer.
+    var mobileNavToggle = document.getElementById('mobile-nav-toggle');
+    var siteNav = document.querySelector('.site-nav');
+    if (mobileNavToggle && siteNav) {
+      mobileNavToggle.addEventListener('click', function () {
+        var isOpen = siteNav.className.indexOf('is-open') !== -1;
+        siteNav.className = isOpen ? siteNav.className.replace(/\bis-open\b/g, '').replace(/\s+/g, ' ').trim() : siteNav.className + ' is-open';
+        mobileNavToggle.setAttribute('aria-expanded', isOpen ? 'false' : 'true');
+      });
+    }
+
     // 1. Click-to-load Shorts video iframe without page reload
     var loadBtns = document.querySelectorAll('[data-load-embed]');
     for (var i = 0; i < loadBtns.length; i++) {

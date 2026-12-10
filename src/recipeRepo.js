@@ -132,6 +132,18 @@ async function listCategories() {
   return res.rows;
 }
 
+async function getRecipeStats() {
+  await ensureSchema();
+  const pool = getPool();
+  const res = await pool.query(`
+    SELECT
+      COUNT(*)::int AS total,
+      COALESCE(ROUND(AVG(prep_minutes + cook_minutes)), 0)::int AS avg_total_minutes
+    FROM recipes
+  `);
+  return res.rows[0] || { total: 0, avg_total_minutes: 0 };
+}
+
 async function getRecipeBySlug(slug) {
   await ensureSchema();
   const pool = getPool();
@@ -311,6 +323,7 @@ async function deleteRecipe(id) {
 module.exports = {
   listRecipes,
   listCategories,
+  getRecipeStats,
   getRecipeBySlug,
   getRecipeById,
   createRecipe,

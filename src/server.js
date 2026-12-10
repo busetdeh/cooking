@@ -96,10 +96,11 @@ app.get('/logout', (_req, res) => {
 
 // Homepage: Dr. Vegan-inspired editorial showcase
 app.get('/', async (_req, res) => {
-  const [categories, latestRecipes, favoriteRecipes] = await Promise.all([
+  const [categories, latestRecipes, favoriteRecipes, recipeStats] = await Promise.all([
     repo.listCategories(),
     repo.listRecipes({ limit: 9 }),
     repo.listRecipes({ favoriteOnly: true, limit: 4 }),
+    repo.getRecipeStats(),
   ]);
 
   res.render('home', {
@@ -107,6 +108,7 @@ app.get('/', async (_req, res) => {
     categories,
     latestRecipes,
     favoriteRecipes,
+    recipeStats,
   });
 });
 

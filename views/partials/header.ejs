@@ -11,9 +11,17 @@
   <header class="site-header">
     <div class="container header-inner clearfix">
       <div class="brand-wrap">
-        <a href="/" class="brand-title">My Shorts Kitchen</a>
-        <span class="brand-tagline">Personal YouTube &amp; Facebook Shorts Recipe Catalog</span>
+        <a href="/" class="brand-link">
+          <span class="brand-mark" aria-hidden="true">MK</span>
+          <span class="brand-copy">
+            <span class="brand-title">My Shorts Kitchen</span>
+            <span class="brand-tagline">Personal YouTube &amp; Facebook Shorts Recipe Catalog</span>
+          </span>
+        </a>
       </div>
+      <button id="mobile-nav-toggle" class="mobile-nav-toggle" type="button" aria-label="Toggle navigation menu" aria-expanded="false">
+        <span aria-hidden="true">☰</span>
+      </button>
       <nav class="site-nav" aria-label="Main navigation">
         <a href="/" class="<%= currentPath === '/' ? 'active' : '' %>">Home</a>
         <a href="/recipes" class="<%= currentPath === '/recipes' ? 'active' : '' %>">Recipes</a>

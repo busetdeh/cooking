@@ -20,10 +20,16 @@
       <h3 class="card-title">
         <a href="/recipes/<%= recipe.slug %>"><%= recipe.title %></a>
       </h3>
-      <p class="card-meta">
-        <%= (recipe.prep_minutes || 0) + (recipe.cook_minutes || 0) %> min total
-        &middot; <%= recipe.ingredient_count || 0 %> ingredients
-      </p>
+      <% if (recipe.summary) { %>
+        <p class="card-summary"><%= recipe.summary %></p>
+      <% } %>
+      <div class="card-meta-row">
+        <p class="card-meta">
+          <%= (recipe.prep_minutes || 0) + (recipe.cook_minutes || 0) %> min total
+          &middot; <%= recipe.ingredient_count || 0 %> ingredients
+        </p>
+        <span class="card-servings"><%= recipe.servings || 0 %> servings</span>
+      </div>
     </div>
   </article>
 </div>
