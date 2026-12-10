@@ -1,0 +1,63 @@
+<%- include('partials/header') %>
+
+<section class="hero-box">
+  <h1>Recipe Catalog</h1>
+  <form action="/recipes" method="GET" class="search-form">
+    <% if (filters.category) { %>
+      <input type="hidden" name="category" value="<%= filters.category %>">
+    <% } %>
+    <% if (filters.platform) { %>
+      <input type="hidden" name="platform" value="<%= filters.platform %>">
+    <% } %>
+    <% if (filters.favoriteOnly) { %>
+      <input type="hidden" name="fav" value="1">
+    <% } %>
+    <input
+      type="text"
+      name="q"
+      value="<%= filters.q %>"
+      class="search-input"
+      placeholder="Search by title or ingredient..."
+      aria-label="Search recipes"
+    >
+    <button type="submit" class="btn">Filter</button>
+  </form>
+
+  <div class="pill-bar">
+    <a href="/recipes" class="pill <%= !filters.category && !filters.platform && !filters.favoriteOnly ? 'active' : '' %>">All</a>
+    <a href="/recipes?fav=1" class="pill <%= filters.favoriteOnly ? 'active' : '' %>">Favorites</a>
+    <a href="/recipes?platform=youtube" class="pill <%= filters.platform === 'youtube' ? 'active' : '' %>">YouTube Shorts</a>
+    <a href="/recipes?platform=facebook" class="pill <%= filters.platform === 'facebook' ? 'active' : '' %>">Facebook Shorts</a>
+    <% categories.forEach(function(cat) { %>
+      <a
+        href="/recipes?category=<%= encodeURIComponent(cat.category) %>"
+        class="pill <%= filters.category === cat.category ? 'active' : '' %>"
+      >
+        <%= cat.category %> (<%= cat.count %>)
+      </a>
+    <% }); %>
+  </div>
+</section>
+
+<section>
+  <div class="section-head clearfix">
+    <h2>
+      <%= recipes.length %> Recipe<%= recipes.length === 1 ? '' : 's' %>
+      <% if (filters.category) { %> in <%= filters.category %><% } %>
+      <% if (filters.q) { %> matching "<%= filters.q %>"<% } %>
+    </h2>
+    <a href="/admin/new" class="section-link">+ Add New</a>
+  </div>
+
+  <% if (recipes.length === 0) { %>
+    <p>No matching recipes found. <a href="/recipes">Reset filters</a>.</p>
+  <% } else { %>
+    <div class="card-grid">
+      <% recipes.forEach(function(recipe) { %>
+        <%- include('partials/recipe-card', { recipe: recipe }) %>
+      <% }); %>
+    </div>
+  <% } %>
+</section>
+
+<%- include('partials/footer') %>

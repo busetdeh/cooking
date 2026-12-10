@@ -1,0 +1,137 @@
+<%- include('partials/header') %>
+
+<div class="form-card">
+  <h1><%= mode === 'edit' ? 'Edit Recipe' : 'Add Shorts Recipe' %></h1>
+
+  <% if (error) { %>
+    <div class="alert-error"><%= error %></div>
+  <% } %>
+
+  <form action="<%= mode === 'edit' ? '/admin/' + recipeId + '/edit' : '/admin/new' %>" method="POST">
+    <div class="form-group">
+      <label for="source_url">YouTube Shorts or Facebook Shorts URL *</label>
+      <input
+        type="url"
+        id="source_url"
+        name="source_url"
+        class="form-control"
+        required
+        value="<%= form.source_url || '' %>"
+        placeholder="https://www.youtube.com/shorts/... or https://www.facebook.com/reel/..."
+      >
+      <div class="form-help">Platform, embed URL, and YouTube thumbnail are extracted automatically.</div>
+    </div>
+
+    <div class="form-group">
+      <label for="title">Recipe Title *</label>
+      <input
+        type="text"
+        id="title"
+        name="title"
+        class="form-control"
+        required
+        value="<%= form.title || '' %>"
+        placeholder="e.g. Crispy Garlic Chili Potatoes"
+      >
+    </div>
+
+    <div class="form-group">
+      <label for="summary">Short Description</label>
+      <input
+        type="text"
+        id="summary"
+        name="summary"
+        class="form-control"
+        value="<%= form.summary || '' %>"
+        placeholder="One-line summary or why you saved this recipe"
+      >
+    </div>
+
+    <div class="form-group">
+      <label for="category">Category</label>
+      <input
+        type="text"
+        id="category"
+        name="category"
+        class="form-control"
+        value="<%= form.category || 'Dinner' %>"
+        placeholder="Dinner, Quick Meal, Pasta, Snack, Sauce, Dessert..."
+      >
+    </div>
+
+    <div class="form-row-3">
+      <div class="form-col-3 form-group">
+        <label for="prep_minutes">Prep (min)</label>
+        <input type="number" id="prep_minutes" name="prep_minutes" min="0" class="form-control" value="<%= form.prep_minutes ?? 10 %>">
+      </div>
+      <div class="form-col-3 form-group">
+        <label for="cook_minutes">Cook (min)</label>
+        <input type="number" id="cook_minutes" name="cook_minutes" min="0" class="form-control" value="<%= form.cook_minutes ?? 15 %>">
+      </div>
+      <div class="form-col-3 form-group">
+        <label for="servings">Servings</label>
+        <input type="number" id="servings" name="servings" min="1" class="form-control" value="<%= form.servings ?? 2 %>">
+      </div>
+    </div>
+
+    <div class="form-group">
+      <label for="thumbnail_url">Custom Thumbnail URL (optional)</label>
+      <input
+        type="url"
+        id="thumbnail_url"
+        name="thumbnail_url"
+        class="form-control"
+        value="<%= form.thumbnail_url || '' %>"
+        placeholder="Leave blank to auto-use YouTube thumbnail"
+      >
+    </div>
+
+    <div class="form-group">
+      <label for="ingredients_text">Ingredients (one per line)</label>
+      <textarea
+        id="ingredients_text"
+        name="ingredients_text"
+        rows="8"
+        class="form-control"
+        placeholder="## Main&#10;500 g baby potatoes&#10;2 tbsp olive oil&#10;&#10;## For the Sauce&#10;3 cloves garlic, minced&#10;1 tbsp soy sauce&#10;Salt to taste"
+      ><%= form.ingredients_text || '' %></textarea>
+      <div class="form-help">Use <code>## Section Name</code> to group ingredients. Quantities like <code>2 tbsp</code> or <code>1/2 cup</code> auto-scale with 1x/2x/3x.</div>
+    </div>
+
+    <div class="form-group">
+      <label for="steps_text">Cooking Steps (one step per line)</label>
+      <textarea
+        id="steps_text"
+        name="steps_text"
+        rows="6"
+        class="form-control"
+        placeholder="Boil potatoes until fork-tender, then drain.&#10;Smash flat and roast at 220C until crispy.&#10;Toss with garlic chili sauce and serve."
+      ><%= form.steps_text || '' %></textarea>
+    </div>
+
+    <div class="form-group">
+      <label for="notes">Notes / Substitutions</label>
+      <textarea
+        id="notes"
+        name="notes"
+        rows="3"
+        class="form-control"
+        placeholder="Swap maple syrup for honey, or air-fry at 200C for 15 minutes."
+      ><%= form.notes || '' %></textarea>
+    </div>
+
+    <div class="form-group">
+      <label>
+        <input type="checkbox" name="is_favorite" value="1" <%= form.is_favorite ? 'checked' : '' %>>
+        Mark as Favorite (featured on Home page)
+      </label>
+    </div>
+
+    <button type="submit" class="btn">
+      <%= mode === 'edit' ? 'Save Changes' : 'Save Recipe' %>
+    </button>
+    <a href="/admin" class="btn btn-secondary">Cancel</a>
+  </form>
+</div>
+
+<%- include('partials/footer') %>

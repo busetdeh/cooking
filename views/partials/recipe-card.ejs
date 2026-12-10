@@ -1,0 +1,29 @@
+<div class="recipe-card-col">
+  <article class="recipe-card">
+    <a href="/recipes/<%= recipe.slug %>" class="card-thumb-link">
+      <% if (recipe.thumbnail_url) { %>
+        <img src="<%= recipe.thumbnail_url %>" alt="<%= recipe.title %>" class="card-thumb-img">
+      <% } else { %>
+        <span class="card-thumb-placeholder">
+          <%= recipe.platform === 'facebook' ? 'Facebook Shorts' : 'Recipe Video' %>
+        </span>
+      <% } %>
+    </a>
+    <div class="card-body">
+      <div class="card-badges">
+        <span class="badge"><%= recipe.category %></span>
+        <span class="badge badge-<%= recipe.platform %>"><%= recipe.platform %></span>
+        <% if (recipe.is_favorite) { %>
+          <span class="badge badge-fav">Favorite</span>
+        <% } %>
+      </div>
+      <h3 class="card-title">
+        <a href="/recipes/<%= recipe.slug %>"><%= recipe.title %></a>
+      </h3>
+      <p class="card-meta">
+        <%= (recipe.prep_minutes || 0) + (recipe.cook_minutes || 0) %> min total
+        &middot; <%= recipe.ingredient_count || 0 %> ingredients
+      </p>
+    </div>
+  </article>
+</div>

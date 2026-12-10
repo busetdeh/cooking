@@ -1,0 +1,156 @@
+<%- include('partials/header') %>
+
+<article>
+  <header class="recipe-header">
+    <div class="card-badges">
+      <a href="/recipes?category=<%= encodeURIComponent(recipe.category) %>" class="badge"><%= recipe.category %></a>
+      <span class="badge badge-<%= recipe.platform %>"><%= recipe.platform %></span>
+      <% if (recipe.is_favorite) { %>
+        <span class="badge badge-fav">Favorite</span>
+      <% } %>
+    </div>
+    <h1><%= recipe.title %></h1>
+    <% if (recipe.summary) { %>
+      <p class="recipe-summary"><%= recipe.summary %></p>
+    <% } %>
+
+    <div class="meta-strip">
+      <span class="meta-item"><strong>Prep:</strong> <%= recipe.prep_minutes %> min</span>
+      <span class="meta-item"><strong>Cook:</strong> <%= recipe.cook_minutes %> min</span>
+      <span class="meta-item"><strong>Total:</strong> <%= (recipe.prep_minutes || 0) + (recipe.cook_minutes || 0) %> min</span>
+      <span class="meta-item"><strong>Servings:</strong> <%= recipe.servings * scale %></span>
+      <a href="/admin/<%= recipe.id %>/edit" class="btn btn-secondary btn-sm">Edit</a>
+    </div>
+
+    <div class="quick-jump-bar">
+      <a href="#ingredients" class="btn btn-secondary btn-sm">Jump to Ingredients &darr;</a>
+      <a href="#steps" class="btn btn-secondary btn-sm">Jump to Steps &darr;</a>
+    </div>
+  </header>
+
+  <div class="recipe-layout">
+    <!-- Left Column: Short Video Player + Old-Browser Fallback -->
+    <div class="recipe-video-col" id="video-box">
+      <div class="video-box">
+        <div id="video-player-slot">
+          <% if (showEmbed && recipe.embed_url) { %>
+            <div class="shorts-frame-wrap">
+              <iframe
+                src="<%= recipe.embed_url %>"
+                title="<%= recipe.title %>"
+                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                allowfullscreen
+              ></iframe>
+            </div>
+          <% } else { %>
+            <div class="shorts-facade">
+              <% if (recipe.thumbnail_url) { %>
+                <img src="<%= recipe.thumbnail_url %>" alt="<%= recipe.title %>">
+              <% } %>
+              <div class="shorts-facade-overlay">
+                <p>
+                  <% if (recipe.platform === 'facebook') { %>
+                    Facebook Shorts player (may require login on some mobile browsers)
+                  <% } else if (recipe.platform === 'youtube') { %>
+                    YouTube Shorts video ready
+                  <% } else { %>
+                    External recipe video
+                  <% } %>
+                </p>
+                <% if (recipe.embed_url) { %>
+                  <a
+                    href="/recipes/<%= recipe.slug %>?scale=<%= scale %>&embed=1#video-box"
+                    class="btn btn-sm"
+                    data-load-embed="<%= recipe.embed_url %>"
+                    data-target-id="video-player-slot"
+                  >
+                    Load Video Player
+                  </a>
+                <% } %>
+              </div>
+            </div>
+          <% } %>
+        </div>
+
+        <div class="video-fallback-links">
+          <a href="<%= recipe.source_url %>" target="_blank" rel="noopener noreferrer">
+            Open original on <%= recipe.platform === 'youtube' ? 'YouTube' : (recipe.platform === 'facebook' ? 'Facebook' : 'Source') %> &nearr;
+          </a>
+        </div>
+      </div>
+    </div>
+
+    <!-- Right Column: Dr. Vegan-Style Recipe Card -->
+    <div class="recipe-card-col-main" id="ingredients">
+      <section class="recipe-sheet">
+        <div class="recipe-sheet-head clearfix">
+          <h2>Ingredients &amp; Steps</h2>
+          <div class="scale-controls" aria-label="Scale servings">
+            Scale:
+            <a href="/recipes/<%= recipe.slug %>?scale=1<%= showEmbed ? '&embed=1' : '' %>" class="scale-link <%= scale === 1 ? 'active' : '' %>">1x</a>
+            <a href="/recipes/<%= recipe.slug %>?scale=2<%= showEmbed ? '&embed=1' : '' %>" class="scale-link <%= scale === 2 ? 'active' : '' %>">2x</a>
+            <a href="/recipes/<%= recipe.slug %>?scale=3<%= showEmbed ? '&embed=1' : '' %>" class="scale-link <%= scale === 3 ? 'active' : '' %>">3x</a>
+          </div>
+        </div>
+
+        <% if (ingredientGroups.length === 0) { %>
+          <p>No ingredients listed yet.</p>
+        <% } else { %>
+          <% ingredientGroups.forEach(function(group) { %>
+            <% if (group.name) { %>
+              <h3 class="ing-group-title"><%= group.name %></h3>
+            <% } %>
+            <ul class="ing-list">
+              <% group.items.forEach(function(ing) { %>
+                <li class="ing-item">
+                  <label class="ing-label">
+                    <input type="checkbox" class="ing-check">
+                    <span class="ing-text">
+                      <% if (ing.scaledQuantityText) { %>
+                        <strong><%= ing.scaledQuantityText %><%= ing.unit ? ' ' + ing.unit : '' %></strong>
+                        <%= ing.item %>
+                      <% } else { %>
+                        <%= ing.raw_line %>
+                      <% } %>
+                    </span>
+                  </label>
+                </li>
+              <% }); %>
+            </ul>
+          <% }); %>
+        <% } %>
+
+        <% if (steps.length > 0) { %>
+          <h3 class="ing-group-title" id="steps">Instructions</h3>
+          <ol class="steps-list">
+            <% steps.forEach(function(step) { %>
+              <li><%= step %></li>
+            <% }); %>
+          </ol>
+        <% } %>
+
+        <% if (recipe.notes) { %>
+          <div class="notes-box">
+            <strong>Notes &amp; Swaps:</strong> <%= recipe.notes %>
+          </div>
+        <% } %>
+      </section>
+    </div>
+  </div>
+</article>
+
+<% if (recipe.related && recipe.related.length > 0) { %>
+  <section>
+    <div class="section-head clearfix">
+      <h2>More <%= recipe.category %> Recipes</h2>
+      <a href="/recipes?category=<%= encodeURIComponent(recipe.category) %>" class="section-link">See all &rarr;</a>
+    </div>
+    <div class="card-grid">
+      <% recipe.related.forEach(function(rel) { %>
+        <%- include('partials/recipe-card', { recipe: rel }) %>
+      <% }); %>
+    </div>
+  </section>
+<% } %>
+
+<%- include('partials/footer') %>

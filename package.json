@@ -1,0 +1,19 @@
+{
+  "name": "recipes-catalog",
+  "version": "1.0.0",
+  "description": "Personal YouTube Shorts & Facebook Shorts recipe catalog built for maximum mobile browser compatibility",
+  "main": "src/server.js",
+  "scripts": {
+    "start": "node src/server.js",
+    "dev": "node --watch src/server.js",
+    "seed": "node src/seed.js",
+    "test": "node --test test/app.test.js"
+  },
+  "engines": {
+    "node": ">=22.5.0"
+  },
+  "dependencies": {
+    "ejs": "^3.1.10",
+    "express": "^5.3.0"
+  }
+}

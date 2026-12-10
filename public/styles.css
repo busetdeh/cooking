@@ -1,0 +1,774 @@
+/* Mobile-first, old-browser-safe stylesheet (base styles = mobile phone) */
+* {
+  -webkit-box-sizing: border-box;
+  -moz-box-sizing: border-box;
+  box-sizing: border-box;
+}
+
+html, body {
+  margin: 0;
+  padding: 0;
+  background-color: #fffef8;
+  color: #272725;
+  font-family: Arial, Helvetica, sans-serif;
+  font-size: 16px;
+  line-height: 1.55;
+  -webkit-text-size-adjust: 100%;
+}
+
+img {
+  max-width: 100%;
+  height: auto;
+  border: 0;
+}
+
+a {
+  color: #2f5d3a;
+  text-decoration: none;
+}
+
+a:hover, a:focus {
+  text-decoration: underline;
+}
+
+h1, h2, h3, .brand-title {
+  font-family: Georgia, "Hoefler Text", "Times New Roman", serif;
+  color: #272725;
+  margin-top: 0;
+  line-height: 1.25;
+}
+
+.container {
+  width: 100%;
+  max-width: 1040px;
+  margin: 0 auto;
+  padding: 0 12px;
+}
+
+.clearfix:after {
+  content: "";
+  display: table;
+  clear: both;
+}
+
+/* Mobile-First Header & Touch Navigation */
+.site-header {
+  background-color: #ffffff;
+  border-bottom: 1px solid #e6e0d0;
+  padding: 12px 0;
+}
+
+.brand-wrap {
+  text-align: center;
+  margin-bottom: 10px;
+}
+
+.brand-title {
+  font-size: 22px;
+  font-weight: bold;
+  letter-spacing: -0.3px;
+  color: #272725;
+  display: inline-block;
+}
+
+.brand-tagline {
+  font-size: 12px;
+  color: #6b675e;
+  display: block;
+}
+
+.site-nav {
+  text-align: center;
+  font-size: 0;
+}
+
+.site-nav a {
+  display: inline-block;
+  margin: 3px 3px;
+  padding: 8px 11px;
+  color: #272725;
+  font-size: 14px;
+  font-weight: bold;
+  border-radius: 5px;
+  border: 1px solid #e6e0d0;
+  background-color: #fffef8;
+}
+
+.site-nav a.active,
+.site-nav a:hover {
+  background-color: #f3efe2;
+  text-decoration: none;
+}
+
+.site-nav a.nav-add {
+  background-color: #2f5d3a;
+  border-color: #2f5d3a;
+  color: #ffffff;
+}
+
+.site-nav a.nav-add:hover {
+  background-color: #24482d;
+}
+
+/* Mobile-First Hero Banner & Search */
+.hero-box {
+  background-color: #f6f1e3;
+  border: 1px solid #e6e0d0;
+  border-radius: 8px;
+  padding: 18px 14px;
+  margin: 14px 0;
+  text-align: center;
+}
+
+.hero-box h1 {
+  font-size: 24px;
+  margin-bottom: 8px;
+}
+
+.hero-sub {
+  color: #555249;
+  margin: 0 auto 14px auto;
+  font-size: 14px;
+}
+
+.search-form {
+  max-width: 560px;
+  margin: 0 auto 12px auto;
+}
+
+.search-input {
+  display: block;
+  width: 100%;
+  padding: 12px;
+  margin-bottom: 8px;
+  font-size: 16px; /* Prevents iOS auto-zoom on focus */
+  border: 1px solid #cbc3b0;
+  border-radius: 5px;
+  background-color: #ffffff;
+  color: #272725;
+}
+
+/* Touch-friendly Buttons (min 44px height on mobile) */
+.btn {
+  display: inline-block;
+  padding: 11px 16px;
+  min-height: 44px;
+  line-height: 20px;
+  font-size: 15px;
+  font-weight: bold;
+  border: 1px solid #2f5d3a;
+  background-color: #2f5d3a;
+  color: #ffffff;
+  border-radius: 5px;
+  cursor: pointer;
+  text-align: center;
+  vertical-align: middle;
+}
+
+.search-form .btn {
+  width: 100%;
+}
+
+.btn:hover {
+  background-color: #24482d;
+  text-decoration: none;
+}
+
+.btn-secondary {
+  background-color: #ffffff;
+  color: #272725;
+  border: 1px solid #cbc3b0;
+}
+
+.btn-secondary:hover {
+  background-color: #f3efe2;
+}
+
+.btn-danger {
+  background-color: #a93226;
+  border-color: #a93226;
+  color: #ffffff;
+}
+
+.btn-sm {
+  padding: 7px 11px;
+  min-height: 36px;
+  line-height: 20px;
+  font-size: 13px;
+}
+
+/* Category Pills (horizontally scrollable or cleanly wrapped on mobile) */
+.pill-bar {
+  margin-top: 10px;
+  text-align: center;
+}
+
+.pill {
+  display: inline-block;
+  margin: 4px 3px;
+  padding: 7px 12px;
+  background-color: #ffffff;
+  border: 1px solid #dcd4c0;
+  border-radius: 20px;
+  font-size: 13px;
+  color: #272725;
+}
+
+.pill.active,
+.pill:hover {
+  background-color: #2f5d3a;
+  border-color: #2f5d3a;
+  color: #ffffff;
+  text-decoration: none;
+}
+
+/* Section Headers */
+.section-head {
+  border-bottom: 2px solid #e6e0d0;
+  padding-bottom: 8px;
+  margin: 22px 0 14px 0;
+  overflow: hidden;
+}
+
+.section-head h2 {
+  float: left;
+  font-size: 20px;
+  margin-bottom: 0;
+}
+
+.section-head .section-link {
+  float: right;
+  font-size: 13px;
+  font-weight: bold;
+  padding-top: 3px;
+}
+
+/* Mobile-First Card List (100% single column by default) */
+.card-grid {
+  font-size: 0;
+  margin: 0;
+}
+
+.recipe-card-col {
+  display: block;
+  width: 100%;
+  padding: 0 0 14px 0;
+  font-size: 16px;
+}
+
+.recipe-card {
+  background-color: #ffffff;
+  border: 1px solid #e6e0d0;
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+.card-thumb-link {
+  display: block;
+  background-color: #efe9d8;
+}
+
+.card-thumb-img {
+  display: block;
+  width: 100%;
+  height: 190px;
+  object-fit: cover;
+}
+
+.card-thumb-placeholder {
+  display: block;
+  width: 100%;
+  height: 160px;
+  line-height: 160px;
+  text-align: center;
+  background-color: #ece5d3;
+  color: #5d5a52;
+  font-weight: bold;
+  font-size: 14px;
+}
+
+.card-body {
+  padding: 14px;
+}
+
+.card-badges {
+  margin-bottom: 6px;
+  font-size: 12px;
+}
+
+.badge {
+  display: inline-block;
+  padding: 3px 8px;
+  border-radius: 3px;
+  font-size: 11px;
+  font-weight: bold;
+  text-transform: uppercase;
+  background-color: #f3efe2;
+  color: #4b483f;
+  margin-right: 4px;
+}
+
+.badge-youtube {
+  background-color: #fde8e8;
+  color: #9b1c1c;
+}
+
+.badge-facebook {
+  background-color: #e6f0fa;
+  color: #1c4e80;
+}
+
+.badge-fav {
+  background-color: #fef3c7;
+  color: #92400e;
+}
+
+.card-title {
+  font-size: 18px;
+  margin-bottom: 6px;
+}
+
+.card-title a {
+  color: #272725;
+  display: block;
+}
+
+.card-meta {
+  font-size: 13px;
+  color: #6b675e;
+  margin: 0;
+}
+
+/* Mobile-First Recipe Detail Page */
+.recipe-header {
+  margin: 14px 0;
+}
+
+.recipe-header h1 {
+  font-size: 26px;
+  margin-bottom: 8px;
+}
+
+.recipe-summary {
+  font-size: 15px;
+  color: #4f4c44;
+  margin: 0 0 12px 0;
+}
+
+.meta-strip {
+  background-color: #f6f1e3;
+  border: 1px solid #e6e0d0;
+  border-radius: 6px;
+  padding: 10px 12px;
+  font-size: 14px;
+  margin-bottom: 12px;
+}
+
+.meta-item {
+  display: inline-block;
+  margin: 2px 12px 2px 0;
+}
+
+.quick-jump-bar {
+  margin-bottom: 14px;
+}
+
+.quick-jump-bar a {
+  display: inline-block;
+  margin-right: 6px;
+  margin-bottom: 6px;
+}
+
+.recipe-video-col,
+.recipe-card-col-main {
+  display: block;
+  width: 100%;
+}
+
+/* 9:16 Vertical Shorts Box */
+.video-box {
+  background-color: #ffffff;
+  border: 1px solid #e6e0d0;
+  border-radius: 8px;
+  padding: 10px;
+  max-width: 340px;
+  margin: 0 auto 16px auto;
+}
+
+.shorts-frame-wrap {
+  position: relative;
+  width: 100%;
+  padding-bottom: 177.78%;
+  height: 0;
+  overflow: hidden;
+  background-color: #1f1e1c;
+  border-radius: 6px;
+}
+
+.shorts-frame-wrap iframe {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  border: 0;
+}
+
+.shorts-facade {
+  position: relative;
+  width: 100%;
+  padding-bottom: 125%;
+  height: 0;
+  overflow: hidden;
+  background-color: #2b2926;
+  border-radius: 6px;
+  text-align: center;
+}
+
+.shorts-facade img {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0.85;
+}
+
+.shorts-facade-overlay {
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  bottom: 12px;
+  background-color: #1e1d1b;
+  background-color: rgba(25, 25, 23, 0.88);
+  color: #ffffff;
+  padding: 12px;
+  border-radius: 6px;
+}
+
+.shorts-facade-overlay p {
+  margin: 0 0 8px 0;
+  font-size: 13px;
+}
+
+.video-fallback-links {
+  margin-top: 10px;
+  text-align: center;
+  font-size: 14px;
+}
+
+/* Dr. Vegan-inspired Printable Recipe Card */
+.recipe-sheet {
+  background-color: #ffffff;
+  border: 2px solid #dcd4c0;
+  border-radius: 8px;
+  padding: 16px;
+}
+
+.recipe-sheet-head {
+  border-bottom: 1px solid #e6e0d0;
+  padding-bottom: 12px;
+  margin-bottom: 14px;
+}
+
+.recipe-sheet-head h2 {
+  font-size: 22px;
+  margin: 0 0 8px 0;
+}
+
+.scale-controls {
+  font-size: 13px;
+}
+
+.scale-link {
+  display: inline-block;
+  padding: 6px 12px;
+  border: 1px solid #cbc3b0;
+  border-radius: 4px;
+  margin-right: 4px;
+  color: #272725;
+  background-color: #fffef8;
+  font-weight: bold;
+}
+
+.scale-link.active {
+  background-color: #2f5d3a;
+  border-color: #2f5d3a;
+  color: #ffffff;
+}
+
+.ing-group-title {
+  font-size: 14px;
+  font-weight: bold;
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
+  color: #2f5d3a;
+  margin: 16px 0 8px 0;
+}
+
+.ing-list {
+  list-style: none;
+  padding: 0;
+  margin: 0 0 14px 0;
+}
+
+.ing-item {
+  border-bottom: 1px dashed #ece6d7;
+  font-size: 16px;
+}
+
+.ing-label {
+  display: block;
+  padding: 11px 4px;
+  cursor: pointer;
+}
+
+.ing-check {
+  width: 18px;
+  height: 18px;
+  margin-right: 10px;
+  vertical-align: middle;
+}
+
+.ing-item.is-checked .ing-text {
+  text-decoration: line-through;
+  color: #8a867d;
+}
+
+.steps-list {
+  padding-left: 20px;
+  margin: 10px 0 16px 0;
+}
+
+.steps-list li {
+  margin-bottom: 14px;
+  padding-left: 4px;
+}
+
+.notes-box {
+  background-color: #f6f1e3;
+  border-left: 4px solid #2f5d3a;
+  padding: 12px 14px;
+  border-radius: 0 6px 6px 0;
+  margin-top: 16px;
+  font-size: 14px;
+}
+
+/* Mobile-First Admin Forms & Stacked Manage Cards */
+.form-card {
+  background-color: #ffffff;
+  border: 1px solid #e6e0d0;
+  border-radius: 8px;
+  padding: 16px;
+  max-width: 740px;
+  margin: 14px auto;
+}
+
+.form-group {
+  margin-bottom: 14px;
+}
+
+.form-group label {
+  display: block;
+  font-weight: bold;
+  margin-bottom: 5px;
+  font-size: 14px;
+}
+
+.form-control {
+  width: 100%;
+  padding: 11px;
+  font-size: 16px;
+  font-family: Arial, Helvetica, sans-serif;
+  border: 1px solid #cbc3b0;
+  border-radius: 5px;
+  background-color: #fffef8;
+  color: #272725;
+}
+
+.form-help {
+  font-size: 12px;
+  color: #6b675e;
+  margin-top: 4px;
+}
+
+.form-col-3 {
+  display: block;
+  width: 100%;
+}
+
+.alert-error {
+  background-color: #fde8e8;
+  border: 1px solid #f5c2c2;
+  color: #8b1a1a;
+  padding: 10px 14px;
+  border-radius: 4px;
+  margin-bottom: 14px;
+}
+
+.admin-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.admin-row {
+  background-color: #ffffff;
+  border: 1px solid #e6e0d0;
+  border-radius: 6px;
+  padding: 12px;
+  margin-bottom: 10px;
+}
+
+.admin-row-title {
+  font-size: 16px;
+  font-weight: bold;
+  margin-bottom: 6px;
+}
+
+.admin-row-meta {
+  font-size: 13px;
+  color: #6b675e;
+  margin-bottom: 10px;
+}
+
+.admin-row-actions {
+  font-size: 0;
+}
+
+.admin-row-actions .btn,
+.inline-form {
+  display: inline-block;
+  margin: 0 6px 6px 0;
+  font-size: 13px;
+}
+
+.site-footer {
+  margin-top: 32px;
+  padding: 18px 12px;
+  border-top: 1px solid #e6e0d0;
+  text-align: center;
+  font-size: 13px;
+  color: #6b675e;
+}
+
+/* Progressive Enhancement: Tablet (>= 600px) */
+@media (min-width: 600px) {
+  .container {
+    padding: 0 18px;
+  }
+
+  .hero-box {
+    padding: 26px 24px;
+    margin: 20px 0;
+  }
+
+  .hero-box h1 {
+    font-size: 30px;
+  }
+
+  .search-input {
+    display: inline-block;
+    width: 72%;
+    margin-bottom: 0;
+    vertical-align: middle;
+  }
+
+  .search-form .btn {
+    width: auto;
+    margin-left: 6px;
+  }
+
+  .card-grid {
+    margin: 0 -8px;
+  }
+
+  .recipe-card-col {
+    display: inline-block;
+    vertical-align: top;
+    width: 50%;
+    padding: 0 8px 18px 8px;
+  }
+
+  .form-row-3 {
+    font-size: 0;
+    margin: 0 -6px;
+  }
+
+  .form-col-3 {
+    display: inline-block;
+    vertical-align: top;
+    width: 33.333%;
+    padding: 0 6px;
+    font-size: 15px;
+  }
+
+  .recipe-sheet {
+    padding: 20px;
+  }
+
+  .recipe-sheet-head {
+    overflow: hidden;
+  }
+
+  .recipe-sheet-head h2 {
+    float: left;
+    margin: 0;
+  }
+
+  .scale-controls {
+    float: right;
+  }
+}
+
+/* Progressive Enhancement: Desktop (>= 900px) */
+@media (min-width: 900px) {
+  .brand-wrap {
+    float: left;
+    text-align: left;
+    margin-bottom: 0;
+  }
+
+  .site-nav {
+    float: right;
+    padding-top: 4px;
+  }
+
+  .site-nav a {
+    margin: 0 0 0 10px;
+    border-color: transparent;
+    background-color: transparent;
+  }
+
+  .recipe-card-col {
+    width: 33.333%;
+  }
+
+  .recipe-header h1 {
+    font-size: 32px;
+  }
+
+  .recipe-layout {
+    font-size: 0;
+  }
+
+  .recipe-video-col {
+    display: inline-block;
+    vertical-align: top;
+    width: 38%;
+    padding-right: 22px;
+    font-size: 16px;
+  }
+
+  .recipe-card-col-main {
+    display: inline-block;
+    vertical-align: top;
+    width: 62%;
+    font-size: 16px;
+  }
+
+  .quick-jump-bar {
+    display: none;
+  }
+}

@@ -1,0 +1,65 @@
+<%- include('partials/header') %>
+
+<section class="hero-box">
+  <h1>Quick &amp; Easy Recipes for Everyday Cooking</h1>
+  <p class="hero-sub">
+    Your saved YouTube Shorts &amp; Facebook Shorts recipes with clean ingredients and fast, mobile-friendly cooking cards.
+  </p>
+
+  <form action="/recipes" method="GET" class="search-form">
+    <input
+      type="text"
+      name="q"
+      class="search-input"
+      placeholder="Search dish or ingredient (e.g. potato, garlic, tofu)..."
+      aria-label="Search recipes"
+    >
+    <button type="submit" class="btn">Search</button>
+  </form>
+
+  <% if (categories.length > 0) { %>
+    <div class="pill-bar">
+      <a href="/recipes" class="pill active">All Recipes</a>
+      <% categories.forEach(function(cat) { %>
+        <a href="/recipes?category=<%= encodeURIComponent(cat.category) %>" class="pill">
+          <%= cat.category %> (<%= cat.count %>)
+        </a>
+      <% }); %>
+    </div>
+  <% } %>
+</section>
+
+<% if (favoriteRecipes.length > 0) { %>
+  <section>
+    <div class="section-head clearfix">
+      <h2>Favorite Picks</h2>
+      <a href="/recipes?fav=1" class="section-link">View all favorites &rarr;</a>
+    </div>
+    <div class="card-grid">
+      <% favoriteRecipes.forEach(function(recipe) { %>
+        <%- include('partials/recipe-card', { recipe: recipe }) %>
+      <% }); %>
+    </div>
+  </section>
+<% } %>
+
+<section>
+  <div class="section-head clearfix">
+    <h2>Latest Recipes</h2>
+    <a href="/recipes" class="section-link">Browse all &rarr;</a>
+  </div>
+
+  <% if (latestRecipes.length === 0) { %>
+    <div class="hero-box">
+      <p>No recipes yet. <a href="/admin/new">Add your first YouTube or Facebook Shorts recipe</a>.</p>
+    </div>
+  <% } else { %>
+    <div class="card-grid">
+      <% latestRecipes.forEach(function(recipe) { %>
+        <%- include('partials/recipe-card', { recipe: recipe }) %>
+      <% }); %>
+    </div>
+  <% } %>
+</section>
+
+<%- include('partials/footer') %>

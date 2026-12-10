@@ -1,0 +1,47 @@
+<%- include('partials/header') %>
+
+<div class="section-head clearfix">
+  <h2>Manage Catalog (<%= recipes.length %>)</h2>
+  <a href="/admin/new" class="btn btn-sm section-link">+ Add New</a>
+</div>
+
+<form action="/admin" method="GET" class="search-form" style="margin-left: 0;">
+  <input type="text" name="q" value="<%= q %>" class="search-input" placeholder="Filter catalog...">
+  <button type="submit" class="btn btn-sm">Search</button>
+</form>
+
+<% if (recipes.length === 0) { %>
+  <p>No recipes found. <a href="/admin/new">Create your first recipe</a>.</p>
+<% } else { %>
+  <ul class="admin-list">
+    <% recipes.forEach(function(r) { %>
+      <li class="admin-row">
+        <div class="admin-row-title">
+          <a href="/recipes/<%= r.slug %>"><%= r.title %></a>
+          <% if (r.is_favorite) { %>
+            <span class="badge badge-fav">Fav</span>
+          <% } %>
+        </div>
+        <div class="admin-row-meta">
+          <span class="badge"><%= r.category %></span>
+          <span class="badge badge-<%= r.platform %>"><%= r.platform %></span>
+          &middot; <%= r.ingredient_count || 0 %> ingredients
+        </div>
+        <div class="admin-row-actions">
+          <a href="/admin/<%= r.id %>/edit" class="btn btn-secondary btn-sm">Edit</a>
+          <form action="/admin/<%= r.id %>/favorite" method="POST" class="inline-form">
+            <input type="hidden" name="redirect" value="/admin">
+            <button type="submit" class="btn btn-secondary btn-sm">
+              <%= r.is_favorite ? 'Unfavorite' : 'Favorite' %>
+            </button>
+          </form>
+          <form action="/admin/<%= r.id %>/delete" method="POST" class="inline-form">
+            <button type="submit" class="btn btn-danger btn-sm">Delete</button>
+          </form>
+        </div>
+      </li>
+    <% }); %>
+  </ul>
+<% } %>
+
+<%- include('partials/footer') %>
