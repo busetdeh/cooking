@@ -15,6 +15,8 @@ const {
 
 const app = express();
 const PORT = Number(process.env.PORT) || 3000;
+const HOME_PAGE_SIZE = 6;
+const CATALOG_PAGE_SIZE = 9;
 
 app.set('view engine', 'ejs');
 app.set('views', path.join(__dirname, '..', 'views'));
@@ -34,6 +36,20 @@ function requireAdminAuth(req, res, next) {
 
   const nextUrl = encodeURIComponent(req.originalUrl || '/admin');
   return res.redirect(`/login?next=${nextUrl}`);
+}
+
+function getPage(value) {
+  const page = Number.parseInt(value, 10);
+  return Number.isInteger(page) && page > 0 ? page : 1;
+}
+
+function buildPaginationQuery({ q = '', category = '', platform = '', favoriteOnly = false } = {}) {
+  const params = new URLSearchParams();
+  if (q) params.set('q', q);
+  if (category) params.set('category', category);
+  if (platform) params.set('platform', platform);
+  if (favoriteOnly) params.set('fav', '1');
+  return params.toString();
 }
 
 app.use((req, res, next) => {
@@ -95,13 +111,16 @@ app.get('/logout', (_req, res) => {
 });
 
 // Homepage: Dr. Vegan-inspired editorial showcase
-app.get('/', async (_req, res) => {
-  const [categories, latestRecipes, favoriteRecipes, recipeStats] = await Promise.all([
+app.get('/', async (req, res) => {
+  const page = getPage(req.query.page);
+  const [categories, latestRecipes, favoriteRecipes, recipeStats, latestTotal] = await Promise.all([
     repo.listCategories(),
-    repo.listRecipes({ limit: 9 }),
+    repo.listRecipes({ limit: HOME_PAGE_SIZE, offset: (page - 1) * HOME_PAGE_SIZE }),
     repo.listRecipes({ favoriteOnly: true, limit: 4 }),
     repo.getRecipeStats(),
+    repo.countRecipes(),
   ]);
+  const totalPages = Math.max(1, Math.ceil(latestTotal / HOME_PAGE_SIZE));
 
   res.render('home', {
     pageTitle: 'My Shorts Kitchen — Personal Recipe Catalog',
@@ -109,6 +128,12 @@ app.get('/', async (_req, res) => {
     latestRecipes,
     favoriteRecipes,
     recipeStats,
+    pagination: {
+      basePath: '/',
+      query: '',
+      page: Math.min(page, totalPages),
+      totalPages,
+    },
   });
 });
 
@@ -118,17 +143,28 @@ app.get('/recipes', async (req, res) => {
   const category = String(req.query.category || '').trim();
   const platform = String(req.query.platform || '').trim();
   const favoriteOnly = req.query.fav === '1';
+  const page = getPage(req.query.page);
+  const query = buildPaginationQuery({ q, category, platform, favoriteOnly });
 
-  const [recipes, categories] = await Promise.all([
-    repo.listRecipes({ q, category, platform, favoriteOnly, limit: 100 }),
+  const [recipes, categories, total] = await Promise.all([
+    repo.listRecipes({ q, category, platform, favoriteOnly, limit: CATALOG_PAGE_SIZE, offset: (page - 1) * CATALOG_PAGE_SIZE }),
     repo.listCategories(),
+    repo.countRecipes({ q, category, platform, favoriteOnly }),
   ]);
+  const totalPages = Math.max(1, Math.ceil(total / CATALOG_PAGE_SIZE));
 
   res.render('catalog', {
     pageTitle: q ? `Search: ${q} — My Shorts Kitchen` : 'All Recipes — My Shorts Kitchen',
     recipes,
     categories,
     filters: { q, category, platform, favoriteOnly },
+    pagination: {
+      basePath: '/recipes',
+      query,
+      page: Math.min(page, totalPages),
+      totalPages,
+      total,
+    },
   });
 });
 

@@ -1,0 +1,13 @@
+<% if (pagination && pagination.totalPages > 1) { %>
+  <nav class="pagination" aria-label="Pagination">
+    <% if (pagination.page > 1) { %>
+      <a href="<%= pagination.basePath %>?<%= pagination.query ? pagination.query + '&' : '' %>page=<%= pagination.page - 1 %>">← Previous</a>
+    <% } %>
+
+    <span>Page <strong><%= pagination.page %></strong> of <%= pagination.totalPages %></span>
+
+    <% if (pagination.page < pagination.totalPages) { %>
+      <a href="<%= pagination.basePath %>?<%= pagination.query ? pagination.query + '&' : '' %>page=<%= pagination.page + 1 %>">Next →</a>
+    <% } %>
+  </nav>
+<% } %>

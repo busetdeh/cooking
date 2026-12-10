@@ -1246,6 +1246,35 @@ body {
   text-align: center;
 }
 
+.pagination {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  margin-top: 24px;
+  color: var(--home-muted);
+  font-size: 13px;
+}
+
+.pagination a {
+  display: inline-block;
+  padding: 8px 12px;
+  border: 1px solid var(--home-border);
+  border-radius: 999px;
+  background: #ffffff;
+  color: var(--home-primary);
+  font-weight: bold;
+}
+
+.pagination a:hover {
+  border-color: var(--home-primary);
+  text-decoration: none;
+}
+
+.pagination strong {
+  color: var(--home-primary);
+}
+
 .footer-inner {
   display: flex;
   align-items: center;

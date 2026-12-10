@@ -42,7 +42,7 @@
 <section>
   <div class="section-head clearfix">
     <h2>
-      <%= recipes.length %> Recipe<%= recipes.length === 1 ? '' : 's' %>
+      <%= pagination.total %> Recipe<%= pagination.total === 1 ? '' : 's' %>
       <% if (filters.category) { %> in <%= filters.category %><% } %>
       <% if (filters.q) { %> matching "<%= filters.q %>"<% } %>
     </h2>
@@ -57,6 +57,7 @@
         <%- include('partials/recipe-card', { recipe: recipe }) %>
       <% }); %>
     </div>
+    <%- include('partials/pagination', { pagination: pagination }) %>
   <% } %>
 </section>
 

@@ -132,6 +132,40 @@ async function listCategories() {
   return res.rows;
 }
 
+async function countRecipes({ q = '', category = '', platform = '', favoriteOnly = false } = {}) {
+  await ensureSchema();
+  const pool = getPool();
+  const where = [];
+  const params = [];
+  let idx = 1;
+
+  if (category) {
+    where.push(`r.category = $${idx++}`);
+    params.push(category);
+  }
+  if (platform) {
+    where.push(`r.platform = $${idx++}`);
+    params.push(platform);
+  }
+  if (favoriteOnly) {
+    where.push('r.is_favorite = TRUE');
+  }
+
+  const trimmedQuery = String(q || '').trim();
+  if (trimmedQuery) {
+    const qParam = idx++;
+    const likeParam = idx++;
+    params.push(trimmedQuery, `%${trimmedQuery}%`);
+    where.push(`(r.search_vector @@ websearch_to_tsquery('simple', $${qParam}) OR r.search_text ILIKE $${likeParam})`);
+  }
+
+  const res = await pool.query(
+    `SELECT COUNT(*)::int AS count FROM recipes r ${where.length ? 'WHERE ' + where.join(' AND ') : ''}`,
+    params
+  );
+  return res.rows[0]?.count || 0;
+}
+
 async function getRecipeStats() {
   await ensureSchema();
   const pool = getPool();
@@ -323,6 +357,7 @@ async function deleteRecipe(id) {
 module.exports = {
   listRecipes,
   listCategories,
+  countRecipes,
   getRecipeStats,
   getRecipeBySlug,
   getRecipeById,
