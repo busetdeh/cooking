@@ -10,7 +10,7 @@ const auth = require('./auth');
 const {
   formatIngredientsForTextarea,
   groupIngredients,
-  parseSteps,
+  groupSteps,
 } = require('./recipeHelpers');
 
 const app = express();
@@ -144,7 +144,7 @@ app.get('/recipes/:slug', async (req, res) => {
   const showEmbed = req.query.embed === '1';
 
   const ingredientGroups = groupIngredients(recipe.ingredients, scale);
-  const steps = parseSteps(recipe.steps_text);
+  const stepGroups = groupSteps(recipe.steps_text);
 
   res.render('recipe', {
     pageTitle: `${recipe.title} — My Shorts Kitchen`,
@@ -152,7 +152,7 @@ app.get('/recipes/:slug', async (req, res) => {
     scale,
     showEmbed,
     ingredientGroups,
-    steps,
+    stepGroups,
   });
 });
 

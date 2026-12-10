@@ -546,6 +546,13 @@ h1, h2, h3, .brand-title {
   padding-left: 4px;
 }
 
+.step-group-title {
+  font-size: 13px;
+  font-weight: bold;
+  color: #6f6656;
+  margin: 14px 0 6px 0;
+}
+
 .notes-box {
   background-color: #f6f1e3;
   border-left: 4px solid #2f5d3a;

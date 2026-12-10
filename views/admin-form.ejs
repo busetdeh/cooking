@@ -105,8 +105,9 @@
         name="steps_text"
         rows="6"
         class="form-control"
-        placeholder="Boil potatoes until fork-tender, then drain.&#10;Smash flat and roast at 220C until crispy.&#10;Toss with garlic chili sauce and serve."
+        placeholder="## Prepare&#10;Boil potatoes until fork-tender, then drain.&#10;Smash flat and roast at 220C until crispy.&#10;&#10;## Finish&#10;Toss with garlic chili sauce and serve."
       ><%= form.steps_text || '' %></textarea>
+      <div class="form-help">Use <code>## Section Name</code> to group cooking steps. Numbered steps like <code>1. Boil...</code> are also supported.</div>
     </div>
 
     <div class="form-group">

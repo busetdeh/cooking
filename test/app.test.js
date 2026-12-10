@@ -4,7 +4,7 @@ const assert = require('node:assert/strict');
 require('../src/env').loadLocalEnv();
 
 const { parseVideoUrl } = require('../src/videoParser');
-const { parseIngredientsText, groupIngredients } = require('../src/recipeHelpers');
+const { parseIngredientsText, groupIngredients, groupSteps } = require('../src/recipeHelpers');
 const { closePool } = require('../src/db');
 const repo = require('../src/recipeRepo');
 const app = require('../src/server');
@@ -42,6 +42,14 @@ test('parseIngredientsText and groupIngredients scale fractions cleanly', () => 
   assert.equal(groups[0].items[0].scaledQuantityText, '1 1/2');
   assert.equal(groups[0].items[1].scaledQuantityText, '6');
   assert.equal(groups[0].items[2].scaledQuantityText, '');
+});
+
+test('groupSteps supports section headings and numbered steps', () => {
+  const groups = groupSteps('1. Prep the vegetables\n\n## Sauce\n2) Mix the sauce\nFinish the dish');
+  assert.deepEqual(groups, [
+    { name: '', items: ['Prep the vegetables'] },
+    { name: 'Sauce', items: ['Mix the sauce', 'Finish the dish'] },
+  ]);
 });
 
 test('Supabase Postgres CRUD and full-text ingredient search work end-to-end', async () => {

@@ -122,13 +122,18 @@
           <% }); %>
         <% } %>
 
-        <% if (steps.length > 0) { %>
+        <% if (stepGroups.length > 0) { %>
           <h3 class="ing-group-title" id="steps">Instructions</h3>
-          <ol class="steps-list">
-            <% steps.forEach(function(step) { %>
-              <li><%= step %></li>
-            <% }); %>
-          </ol>
+          <% stepGroups.forEach(function(group) { %>
+            <% if (group.name) { %>
+              <h4 class="step-group-title"><%= group.name %></h4>
+            <% } %>
+            <ol class="steps-list">
+              <% group.items.forEach(function(step) { %>
+                <li><%= step %></li>
+              <% }); %>
+            </ol>
+          <% }); %>
         <% } %>
 
         <% if (recipe.notes) { %>

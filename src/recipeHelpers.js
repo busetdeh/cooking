@@ -207,10 +207,39 @@ function parseSteps(stepsText) {
     .filter(Boolean);
 }
 
+function groupSteps(stepsText) {
+  const groups = [];
+  const byName = new Map();
+  let currentGroup = '';
+
+  for (const line of String(stepsText || '').split(/\r?\n/)) {
+    const trimmed = line.trim();
+    if (!trimmed) continue;
+
+    if (trimmed.startsWith('##')) {
+      currentGroup = trimmed.replace(/^#+\s*/, '').trim();
+      continue;
+    }
+
+    const step = trimmed.replace(/^\d+[\).\s-]+/, '').trim();
+    if (!step) continue;
+
+    if (!byName.has(currentGroup)) {
+      const entry = { name: currentGroup, items: [] };
+      byName.set(currentGroup, entry);
+      groups.push(entry);
+    }
+    byName.get(currentGroup).items.push(step);
+  }
+
+  return groups;
+}
+
 module.exports = {
   slugify,
   parseIngredientsText,
   formatIngredientsForTextarea,
   groupIngredients,
   parseSteps,
+  groupSteps,
 };
