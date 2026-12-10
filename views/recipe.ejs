@@ -42,7 +42,7 @@
   </section>
 
   <section class="recipe-workspace">
-    <aside class="recipe-video-card">
+    <aside class="recipe-video-card <%= showEmbed ? 'has-embed' : '' %>">
       <div class="recipe-video-card-head">
         <h2>▶ <%= recipe.platform === 'facebook' ? 'Facebook Reel' : 'YouTube Shorts' %></h2>
         <span>Video ready</span>
@@ -85,8 +85,8 @@
       <section class="recipe-detail-card" id="ingredients">
         <div class="recipe-detail-card-head">
           <div>
-            <h2>Ingredients &amp; Steps</h2>
-            <p>Tap any ingredient to check it off while prepping.</p>
+            <h2><span class="detail-heading-desktop">Ingredients &amp; Steps</span><span class="detail-heading-mobile">Ingredients</span></h2>
+            <p class="detail-ingredients-hint">Tap any ingredient to check it off while prepping.</p>
           </div>
           <div class="detail-scale-control" role="group" aria-label="Scale recipe">
             <span>Scale:</span>

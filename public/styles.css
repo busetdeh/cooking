@@ -110,6 +110,14 @@ h1, h2, h3, .brand-title {
   background-color: #24482d;
 }
 
+.recipe-context-mobile {
+  display: none;
+}
+
+.detail-heading-mobile {
+  display: none;
+}
+
 /* Mobile-First Hero Banner & Search */
 .hero-box {
   background-color: #f6f1e3;
@@ -1298,6 +1306,51 @@ body {
     padding: 10px 12px;
   }
 
+  .site-header-recipe .header-inner {
+    display: block;
+    min-height: 56px;
+    padding: 0 14px;
+  }
+
+  .site-header-recipe .brand-wrap,
+  .site-header-recipe .mobile-nav-toggle,
+  .site-header-recipe .site-nav {
+    display: none;
+  }
+
+  .recipe-context-mobile {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    min-height: 56px;
+    gap: 12px;
+  }
+
+  .recipe-context-mobile a {
+    color: var(--home-primary);
+    font-size: 14px;
+    font-weight: bold;
+  }
+
+  .recipe-context-mobile > span {
+    color: #1c1c19;
+    font-size: 16px;
+    font-weight: bold;
+  }
+
+  .recipe-context-mobile a:last-child {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 34px;
+    height: 34px;
+    border: 1px solid var(--home-border);
+    border-radius: 999px;
+    background: #ffffff;
+    color: var(--home-muted);
+    font-size: 20px;
+  }
+
   .home-main {
     padding: 28px 14px 40px;
   }
@@ -1845,6 +1898,27 @@ body {
     padding: 16px;
   }
 
+  .recipe-video-card:not(.has-embed) .recipe-video-preview {
+    display: none;
+  }
+
+  .recipe-video-card-head {
+    margin-bottom: 12px;
+  }
+
+  .recipe-video-actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+    margin-top: 0;
+  }
+
+  .recipe-video-actions .btn {
+    min-height: 40px;
+    padding: 9px 8px;
+    font-size: 12px;
+  }
+
   .recipe-video-preview {
     max-height: 480px;
   }
@@ -1856,6 +1930,15 @@ body {
   .recipe-detail-card-head {
     align-items: flex-start;
     flex-direction: column;
+  }
+
+  .detail-heading-desktop,
+  .detail-ingredients-hint {
+    display: none;
+  }
+
+  .detail-heading-mobile {
+    display: inline;
   }
 
   .detail-scale-control {
