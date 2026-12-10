@@ -1306,6 +1306,10 @@ body {
     text-align: left;
   }
 
+  .brand-tagline {
+    display: none;
+  }
+
   .brand-link {
     text-align: left;
   }
